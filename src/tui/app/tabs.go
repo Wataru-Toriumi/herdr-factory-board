@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/agentlist"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/automation"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/agentlist"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/automation"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/review"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/taskboard"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/taskboard"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 )

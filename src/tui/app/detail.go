@@ -7,7 +7,7 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/detail"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/detail"
 )
 
 func (u *boardUI) openCardDetail(c board.Card) {

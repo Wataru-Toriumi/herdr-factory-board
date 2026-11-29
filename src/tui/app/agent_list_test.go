@@ -10,7 +10,7 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/agentlist"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/agentlist"
 	"github.com/gdamore/tcell/v2"
 )
 

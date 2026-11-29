@@ -7,7 +7,7 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/taskboard"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/taskboard"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 )

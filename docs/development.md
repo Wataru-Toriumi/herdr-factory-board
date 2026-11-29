@@ -39,16 +39,16 @@ CI は PR の作成・更新時と `main` への push 時に、Linux と macOS �
 
 [run.go](../src/tui/run.go) が端末を開き、[app](../src/tui/app) が画面を組み立てます。タブ切り替え、画面間のフォーカス移動、保存、ペイン操作と、それらをまたぐ結合テストは `app` にあります。端末の貼り付け入力は [terminal](../src/tui/terminal)、共通の一覧部品と選択行の保持は `widgets` が担当します。
 
-| 画面のパッケージ | 担当する表示と操作 |
+| `src/tui/features` 配下のパッケージ | 担当する表示と操作 |
 | --- | --- |
-| [taskboard](../src/tui/taskboard) | レーンとカードの描画、画面幅に応じた列数、選択の追従、カードのキー操作、新規タスクフォーム |
-| [agentlist](../src/tui/agentlist) | エージェント一覧、入力待ちの並び順と件数、担当ペインを開く操作 |
+| [taskboard](../src/tui/features/taskboard) | レーンとカードの描画、画面幅に応じた列数、選択の追従、カードのキー操作、新規タスクフォーム |
+| [agentlist](../src/tui/features/agentlist) | エージェント一覧、入力待ちの並び順と件数、担当ペインを開く操作 |
 | [review](../src/tui/features/review) | GitHub のレビュー依頼一覧、PR の差分とスレッドの表示、コメントの投稿・返信、ブラウザで開く操作 |
-| [detail](../src/tui/detail) | カードと元の予定の詳細、更新時の再描画、状態に応じたショートカットと操作案内 |
-| [automation](../src/tui/automation) | 予定一覧、プロジェクトの絞り込み、稼働状態の表示、登録・編集フォームと時刻入力 |
-| [projectpicker](../src/tui/projectpicker) | 作業先一覧、フォルダ移動、新しい作業先の選択 |
+| [detail](../src/tui/features/detail) | カードと元の予定の詳細、更新時の再描画、状態に応じたショートカットと操作案内 |
+| [automation](../src/tui/features/automation) | 予定一覧、プロジェクトの絞り込み、稼働状態の表示、登録・編集フォームと時刻入力 |
+| [projectpicker](../src/tui/features/projectpicker) | 作業先一覧、フォルダ移動、新しい作業先の選択 |
 
-レビュータブでは、一覧から差分やスレッドに進む操作、コメントの入力状態と投稿のテストを `features/review` にまとめています。GitHub CLI の呼び出しは `infrastructure/github` にあります。
+各機能の画面部品とその単体テストは `features` 配下に置きます。たとえばレビュータブでは、一覧から差分やスレッドに進む操作、コメントの入力状態と投稿のテストを `features/review` にまとめています。GitHub CLI の呼び出しは `infrastructure/github` にあります。
 
 ### 依存ルールの確認
 
