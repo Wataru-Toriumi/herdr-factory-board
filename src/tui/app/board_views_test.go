@@ -136,7 +136,7 @@ func TestTabNavigationRestoresPageHintAndFocus(t *testing.T) {
 		{tcell.KeyBacktab, "automation", "自動化", "i 間隔", u.schedules},
 	} {
 		u.key(tcell.NewEventKey(tc.key, 0, 0))
-		if u.activePage() != tc.page || u.app.GetFocus() != tc.focus {
+		if u.activePage() != tc.page || !tc.focus.HasFocus() {
 			t.Fatalf("%s の表示先またはフォーカスが違います: %s", tc.label, u.activePage())
 		}
 		if !strings.Contains(u.header.GetText(false), "[black:aqua:b] "+tc.label+" [-:-:-]") || !strings.Contains(u.hint.GetText(false), tc.hint) {

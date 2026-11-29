@@ -1,4 +1,4 @@
-package app
+package review
 
 import (
 	"encoding/json"
@@ -10,7 +10,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-func checkReviewReply(t *testing.T, u *boardUI, dir string, waitFor func(func() bool)) {
+func checkReviewReply(t *testing.T, u *Tab, dir string, waitFor func(func() bool)) {
 	write := func(name, data string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
@@ -23,20 +23,20 @@ func checkReviewReply(t *testing.T, u *boardUI, dir string, waitFor func(func() 
 	reply := `{"id":33,"in_reply_to_id":22,"user":{"login":"third"},"body":"[red]既存の返信"}`
 	write("threads", "["+root+",["+reply+"]]")
 	press(tcell.KeyRune, 't')
-	waitFor(func() bool { return u.activePage() == "review-threads" && u.reviewThreads.List.GetItemCount() == 2 })
+	waitFor(func() bool { return u.activePage() == "review-threads" && u.threads.List.GetItemCount() == 2 })
 	press(tcell.KeyDown, 0)
 	waitFor(func() bool {
-		body := u.reviewThreads.Body.GetText(false)
+		body := u.threads.Body.GetText(false)
 		return strings.Contains(body, "@second\n親の本文\n2行目") && strings.Contains(body, "@third\n[red]既存の返信") && !strings.Contains(body, "先のスレッド")
 	})
 	press(tcell.KeyRune, 'r')
-	waitFor(func() bool { return u.reviewThreads.Editor != nil })
+	waitFor(func() bool { return u.threads.Editor != nil })
 	const message = "返答です\n続き"
-	u.app.QueueUpdateDraw(func() { u.reviewThreads.Editor.SetText(message, true) })
+	u.app.QueueUpdateDraw(func() { u.threads.Editor.SetText(message, true) })
 	write("reply-error", "")
 	press(tcell.KeyCtrlS, 0)
 	waitFor(func() bool {
-		return strings.Contains(u.notice.GetText(false), "投稿を確認できませんでした") && u.reviewThreads.Editor.GetText() == message
+		return strings.Contains(u.notice.GetText(false), "投稿を確認できませんでした") && u.threads.Editor.GetText() == message
 	})
 	if err := os.Remove(filepath.Join(dir, "reply-error")); err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func checkReviewReply(t *testing.T, u *boardUI, dir string, waitFor func(func() 
 	write("threads", "["+root+",["+reply+`,{"id":44,"in_reply_to_id":22,"user":{"login":"me"},"body":"返答です\n続き"}]]`)
 	press(tcell.KeyCtrlS, 0)
 	waitFor(func() bool {
-		return u.reviewThreads.Editor == nil && u.reviewThreads.SelectedID() == 22 && strings.Contains(u.reviewThreads.Body.GetText(false), "@me\n"+message)
+		return u.threads.Editor == nil && u.threads.SelectedID() == 22 && strings.Contains(u.threads.Body.GetText(false), "@me\n"+message)
 	})
 	data, err := os.ReadFile(filepath.Join(dir, "replies"))
 	var sent struct{ Body string }
@@ -54,8 +54,8 @@ func checkReviewReply(t *testing.T, u *boardUI, dir string, waitFor func(func() 
 	write("threads", "[[]]")
 	press(tcell.KeyCtrlR, 0)
 	waitFor(func() bool {
-		return u.reviewThreads.SelectedID() == 0 && strings.Contains(u.reviewThreads.Body.GetText(false), "ありません")
+		return u.threads.SelectedID() == 0 && strings.Contains(u.threads.Body.GetText(false), "ありません")
 	})
 	press(tcell.KeyEscape, 0)
-	waitFor(func() bool { return u.activePage() == "review-diff" && u.reviewDiff.Lines.GetCurrentItem() == 5 })
+	waitFor(func() bool { return u.activePage() == "review-diff" && u.diff.Lines.GetCurrentItem() == 5 })
 }

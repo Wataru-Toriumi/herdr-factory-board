@@ -16,6 +16,7 @@ func TestListKeyFallback(t *testing.T) {
 	}{
 		{"tasks", taskTab, 'i', 'v'},
 		{"agents", agentTab, 'v', 0},
+		{"reviews", reviewTab, 'v', 'd'},
 		{"automation", automationTab, 'v', 'x'},
 	} {
 		t.Run(tc.page, func(t *testing.T) {
