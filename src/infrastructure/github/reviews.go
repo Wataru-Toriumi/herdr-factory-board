@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"time"
@@ -40,9 +41,15 @@ func OpenPullRequest(ctx context.Context, url string) error {
 }
 
 func run(ctx context.Context, args ...string) ([]byte, error) {
+	return runWithInput(ctx, nil, args...)
+}
+
+func runWithInput(ctx context.Context, input io.Reader, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "gh", args...).Output()
+	cmd := exec.CommandContext(ctx, "gh", args...)
+	cmd.Stdin = input
+	out, err := cmd.Output()
 	if err == nil {
 		return out, nil
 	}

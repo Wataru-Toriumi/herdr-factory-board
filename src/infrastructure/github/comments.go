@@ -1,0 +1,61 @@
+package github
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+)
+
+type Revision struct {
+	BaseRefOid string
+	HeadRefOid string
+}
+
+func PullRequestRevision(ctx context.Context, pr PullRequest) (Revision, error) {
+	out, err := run(ctx, "pr", "view", "--json", "baseRefOid,headRefOid", "--", pr.URL)
+	if err != nil {
+		return Revision{}, err
+	}
+	var rev Revision
+	if err := json.Unmarshal(out, &rev); err != nil {
+		return Revision{}, err
+	}
+	if rev.BaseRefOid == "" || rev.HeadRefOid == "" {
+		return Revision{}, errors.New("PR のコミットを特定できませんでした")
+	}
+	return rev, nil
+}
+
+type DiffLine struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+	Side string `json:"side"`
+}
+
+func PostReviewComment(ctx context.Context, pr PullRequest, seen Revision, line DiffLine, body string) error {
+	current, err := PullRequestRevision(ctx, pr)
+	if err != nil {
+		return err
+	}
+	if current != seen {
+		return errors.New("PR が更新されています。最新の差分を開き直してください")
+	}
+	target, err := url.Parse(pr.URL)
+	if err != nil {
+		return err
+	}
+	payload, err := json.Marshal(struct {
+		DiffLine
+		Commit string `json:"commit_id"`
+		Body   string `json:"body"`
+	}{line, seen.HeadRefOid, body})
+	if err != nil {
+		return err
+	}
+	endpoint := fmt.Sprintf("repos/%s/pulls/%d/comments", pr.Repository.NameWithOwner, pr.Number)
+	_, err = runWithInput(ctx, bytes.NewReader(payload), "api", "--hostname", target.Hostname(), "--method", "POST", endpoint, "--input", "-")
+	return err
+}
