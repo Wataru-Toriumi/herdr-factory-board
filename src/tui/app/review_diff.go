@@ -10,7 +10,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-const diffHint = "↑↓ 行選択  ←→ 横移動  PgUp/PgDn ページ移動  c コメント  Esc 一覧へ"
+const diffHint = "t スレッド  c コメント  ↑↓ 行選択  ←→ 横移動  PgUp/PgDn ページ移動  Esc 一覧へ"
 
 type reviewDiff struct {
 	*reviewlist.DiffView
@@ -49,7 +49,9 @@ func (u *boardUI) openReviewDiff(pr github.PullRequest) {
 			}
 			d.Load(diff)
 			if revisionErr != nil {
-				u.notice.SetText("差分は閲覧専用です: " + revisionErr.Error())
+				if u.activePage() == "review-diff" {
+					u.notice.SetText("差分は閲覧専用です: " + revisionErr.Error())
+				}
 				return
 			}
 			d.revision = revision
@@ -81,6 +83,8 @@ func (u *boardUI) reviewDiffKey(event *tcell.EventKey) *tcell.EventKey {
 		u.pages.RemovePage("review-diff")
 		u.notice.SetText("")
 		u.switchView()
+	case event.Key() == tcell.KeyRune && event.Rune() == 't':
+		u.openReviewThreads()
 	case event.Key() == tcell.KeyRune && event.Rune() == 'c':
 		line, ok := d.Target()
 		if !ok {

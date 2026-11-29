@@ -38,6 +38,17 @@ case "$1 $2" in
     echo "$5" > "$REVIEW_FIXTURE/opened"
     ;;
   "api --hostname")
+    if test "$4" = --paginate; then
+      test "$*" = "api --hostname github.com --paginate --slurp repos/team/web/pulls/1/comments?per_page=100&sort=created&direction=asc" || exit 2
+      cat "$REVIEW_FIXTURE/threads"
+      exit $?
+    fi
+    if test "$6" = repos/team/web/pulls/1/comments/22/replies; then
+      test "$*" = "api --hostname github.com --method POST repos/team/web/pulls/1/comments/22/replies --input -" || exit 2
+      test ! -f "$REVIEW_FIXTURE/reply-error" || exit 1
+      cat >> "$REVIEW_FIXTURE/replies"
+      exit $?
+    fi
     test "$*" = "api --hostname github.com --method POST repos/team/web/pulls/1/comments --input -" || exit 2
     cat >> "$REVIEW_FIXTURE/posted"
     ;;
@@ -162,6 +173,8 @@ esac
 	if err != nil || json.Unmarshal(posted, &payload) != nil || payload["commit_id"] != "head" || payload["side"] != "RIGHT" || payload["path"] != "main.go" || payload["line"] != float64(1) || payload["body"] != comment {
 		t.Fatalf("レビューコメントの送信内容: %s, %v", posted, err)
 	}
+
+	checkReviewReply(t, u, dir, waitFor)
 
 	back()
 	write("diff", "")
