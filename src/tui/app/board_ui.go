@@ -27,7 +27,7 @@ type boardUI struct {
 	tasks, history                *taskboard.View
 	reviews                       *reviewlist.List
 	reviewRequests                chan string
-	cancelReviewDiff              context.CancelFunc
+	reviewDiff                    *reviewDiff
 	reviewBusy                    bool
 	reviewStatus                  string
 	showHistory                   bool
@@ -112,8 +112,8 @@ func (u *boardUI) run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	defer func() {
-		if u.cancelReviewDiff != nil {
-			u.cancelReviewDiff()
+		if u.reviewDiff != nil {
+			u.reviewDiff.cancel()
 		}
 		if u.voice != nil {
 			u.voice.session.Cancel()
