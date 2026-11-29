@@ -1,4 +1,4 @@
-package app
+package review
 
 import (
 	"context"
@@ -6,14 +6,13 @@ import (
 	"strings"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/github"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/reviewlist"
 	"github.com/gdamore/tcell/v2"
 )
 
 const diffHint = "t スレッド  c コメント  ↑↓ 行選択  ←→ 横移動  PgUp/PgDn ページ移動  Esc 一覧へ"
 
-type reviewDiff struct {
-	*reviewlist.DiffView
+type diffSession struct {
+	*diffView
 	pr          github.PullRequest
 	ctx         context.Context
 	cancel      context.CancelFunc
@@ -22,13 +21,13 @@ type reviewDiff struct {
 	sending     bool
 }
 
-func (u *boardUI) openReviewDiff(pr github.PullRequest) {
-	ctx, cancel := context.WithCancel(context.Background())
-	d := &reviewDiff{DiffView: reviewlist.NewDiffView(), pr: pr, ctx: ctx, cancel: cancel}
-	u.reviewDiff = d
-	u.pages.AddAndSwitchToPage("review-diff", d.DiffView, true)
+func (u *Tab) openReviewDiff(pr github.PullRequest) {
+	ctx, cancel := context.WithCancel(u.ctx)
+	d := &diffSession{diffView: newDiffView(), pr: pr, ctx: ctx, cancel: cancel}
+	u.diff = d
+	u.Pages.AddAndSwitchToPage("review-diff", d.diffView, true)
 	u.app.SetFocus(d.Lines)
-	u.context.SetText(fmt.Sprintf("%s#%d  %s", pr.Repository.NameWithOwner, pr.Number, pr.Title))
+	u.context.SetText(u.Context())
 	u.notice.SetText("")
 	u.hint.SetText(diffHint)
 
@@ -59,8 +58,8 @@ func (u *boardUI) openReviewDiff(pr github.PullRequest) {
 	}()
 }
 
-func (u *boardUI) reviewDiffKey(event *tcell.EventKey) *tcell.EventKey {
-	d := u.reviewDiff
+func (u *Tab) diffKey(event *tcell.EventKey) *tcell.EventKey {
+	d := u.diff
 	if d.sending {
 		return nil
 	}
@@ -79,10 +78,10 @@ func (u *boardUI) reviewDiffKey(event *tcell.EventKey) *tcell.EventKey {
 	switch {
 	case event.Key() == tcell.KeyEscape:
 		d.cancel()
-		u.reviewDiff = nil
-		u.pages.RemovePage("review-diff")
+		u.diff = nil
+		u.Pages.RemovePage("review-diff")
 		u.notice.SetText("")
-		u.switchView()
+		u.Activate(u.listHint)
 	case event.Key() == tcell.KeyRune && event.Rune() == 't':
 		u.openReviewThreads()
 	case event.Key() == tcell.KeyRune && event.Rune() == 'c':
@@ -106,15 +105,15 @@ func (u *boardUI) reviewDiffKey(event *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-func (u *boardUI) closeReviewEditor() {
-	d := u.reviewDiff
+func (u *Tab) closeReviewEditor() {
+	d := u.diff
 	d.CloseEditor()
 	u.app.EnablePaste(false).SetFocus(d.Lines)
 	u.hint.SetText(diffHint)
 }
 
-func (u *boardUI) submitReviewComment() {
-	d := u.reviewDiff
+func (u *Tab) submitReviewComment() {
+	d := u.diff
 	body := d.Editor.GetText()
 	if strings.TrimSpace(body) == "" {
 		u.notice.SetText("コメントを入力してください")

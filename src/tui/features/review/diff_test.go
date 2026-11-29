@@ -1,4 +1,4 @@
-package reviewlist
+package review
 
 import (
 	"testing"
@@ -16,7 +16,7 @@ func TestDiffLineAnchors(t *testing.T) {
 		9: {Path: "with space", Line: 30, Side: "LEFT"}, 10: {Path: "with space", Line: 40, Side: "RIGHT"},
 		15: {Path: "日", Line: 1, Side: "LEFT"}, 20: {Path: "new", Line: 1, Side: "RIGHT"},
 	}
-	view := NewDiffView()
+	view := newDiffView()
 	view.Load(diff)
 	for i := 0; i < view.Lines.GetItemCount(); i++ {
 		view.Lines.SetCurrentItem(i)

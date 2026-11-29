@@ -1,4 +1,4 @@
-package reviewlist
+package review
 
 import (
 	"fmt"
@@ -8,8 +8,8 @@ import (
 	"github.com/rivo/tview"
 )
 
-// Threads は選択中のスレッドの全文を表示し、返信中も会話を読めるようにする。
-type Threads struct {
+// threadsView は選択中のスレッドの全文を表示し、返信中も会話を読めるようにする。
+type threadsView struct {
 	*tview.Flex
 	List    *tview.List
 	Body    *tview.TextView
@@ -17,8 +17,8 @@ type Threads struct {
 	threads []github.ReviewThread
 }
 
-func NewThreads() *Threads {
-	v := &Threads{
+func newThreadsView() *threadsView {
+	v := &threadsView{
 		Flex: tview.NewFlex().SetDirection(tview.FlexRow),
 		List: tview.NewList().ShowSecondaryText(false).SetWrapAround(false).SetHighlightFullLine(true),
 		Body: tview.NewTextView().SetWordWrap(true),
@@ -31,7 +31,7 @@ func NewThreads() *Threads {
 	return v
 }
 
-func (v *Threads) Load(threads []github.ReviewThread, selectedID int64) {
+func (v *threadsView) Load(threads []github.ReviewThread, selectedID int64) {
 	v.List.Clear()
 	v.threads = threads
 	if len(threads) == 0 {
@@ -61,7 +61,7 @@ func (v *Threads) Load(threads []github.ReviewThread, selectedID int64) {
 	v.show(selected)
 }
 
-func (v *Threads) SelectedID() int64 {
+func (v *threadsView) SelectedID() int64 {
 	i := v.List.GetCurrentItem()
 	if i < 0 || i >= len(v.threads) {
 		return 0
@@ -69,7 +69,7 @@ func (v *Threads) SelectedID() int64 {
 	return v.threads[i].ID
 }
 
-func (v *Threads) show(i int) {
+func (v *threadsView) show(i int) {
 	if i < 0 || i >= len(v.threads) {
 		return
 	}
@@ -84,13 +84,13 @@ func (v *Threads) show(i int) {
 	v.Body.SetText(body.String()).ScrollToBeginning()
 }
 
-func (v *Threads) Edit() {
+func (v *threadsView) Edit() {
 	v.Editor = tview.NewTextArea()
 	v.Editor.SetBorder(true).SetTitle(" スレッドに返信 ")
 	v.AddItem(v.Editor, 5, 0, false)
 }
 
-func (v *Threads) CloseEditor() {
+func (v *threadsView) CloseEditor() {
 	v.RemoveItem(v.Editor)
 	v.Editor = nil
 }

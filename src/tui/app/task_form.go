@@ -2,7 +2,7 @@ package app
 
 import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/command"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/taskboard"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/taskboard"
 )
 
 func (u *boardUI) newTaskForm() {

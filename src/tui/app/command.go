@@ -7,7 +7,7 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/agentlist"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/agentlist"
 )
 
 func (u *boardUI) execute(line string) {

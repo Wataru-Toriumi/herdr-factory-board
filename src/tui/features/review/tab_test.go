@@ -1,6 +1,7 @@
-package app
+package review
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -8,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 )
@@ -66,26 +66,29 @@ esac
 	}
 	write("prs", `[{"repository":{"nameWithOwner":"team/api"},"number":1,"title":"API","url":"https://github.com/team/api/pull/1"},{"repository":{"nameWithOwner":"team/web"},"number":1,"title":"UI","url":"https://github.com/team/web/pull/1"}]`)
 
-	u := newBoardUI(store.Store{Dir: dir}, "true")
-	u.app.SetScreen(tcell.NewSimulationScreen("UTF-8"))
+	app := tview.NewApplication().SetScreen(tcell.NewSimulationScreen("UTF-8"))
+	u := NewTab(app, tview.NewTextView(), tview.NewTextView(), tview.NewTextView())
+	app.SetRoot(u, true).SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
+		key, _ := u.Capture(e)
+		return key
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	u.Start(ctx)
 	done := make(chan error, 1)
-	go func() { done <- u.run() }()
+	go func() { done <- app.Run() }()
 	defer func() {
-		u.app.QueueUpdateDraw(func() { u.app.Stop() })
+		app.QueueUpdateDraw(func() { app.Stop() })
 		select {
 		case err := <-done:
 			if err != nil {
 				t.Error(err)
 			}
 		case <-time.After(3 * time.Second):
-			t.Error("ボードを終了できません")
+			t.Error("レビュー画面を終了できません")
 		}
 	}()
-	u.app.QueueUpdateDraw(func() {
-		u.workDir = "/unrelated"
-		u.key(tcell.NewEventKey(tcell.KeyTab, 0, 0))
-		u.key(tcell.NewEventKey(tcell.KeyTab, 0, 0))
-	})
+	app.QueueUpdateDraw(func() { u.Activate(ListHint) })
 	waitFor := func(check func() bool) {
 		t.Helper()
 		deadline := time.Now().Add(3 * time.Second)
@@ -93,8 +96,8 @@ esac
 			var ok bool
 			var status string
 			u.app.QueueUpdateDraw(func() {
-				ok = !u.reviewBusy && check()
-				status = u.reviewStatus
+				ok = !u.busy && check()
+				status = u.status
 			})
 			if ok {
 				return
@@ -105,12 +108,12 @@ esac
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	waitFor(func() bool { return u.activePage() == "reviews" && u.reviews.GetItemCount() == 2 })
+	waitFor(func() bool { return u.activePage() == "reviews" && u.list.GetItemCount() == 2 })
 	u.app.QueueUpdateDraw(func() {
-		u.reviews.SetCurrentItem(1)
-		u.key(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+		u.list.SetCurrentItem(1)
+		u.Capture(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
 	})
-	waitFor(func() bool { return strings.Contains(u.reviewStatus, "開きました") })
+	waitFor(func() bool { return strings.Contains(u.status, "開きました") })
 	got, err := os.ReadFile(filepath.Join(dir, "opened"))
 	if err != nil || strings.TrimSpace(string(got)) != "https://github.com/team/web/pull/1" {
 		t.Fatalf("選択した PR の URL = %s, %v", got, err)
@@ -121,7 +124,7 @@ esac
 	pressDiff := func() { u.app.QueueEvent(tcell.NewEventKey(tcell.KeyRune, 'd', 0)) }
 	diffContains := func(want string) bool {
 		if u.activePage() == "review-diff" {
-			l := u.reviewDiff.Lines
+			l := u.diff.Lines
 			for i := 0; i < l.GetItemCount(); i++ {
 				line, _ := l.GetItemText(i)
 				if strings.Contains(line, tview.Escape(want)) {
@@ -134,18 +137,22 @@ esac
 	back := func() {
 		u.app.QueueEvent(tcell.NewEventKey(tcell.KeyEscape, 0, 0))
 		waitFor(func() bool {
-			pr, ok := u.reviews.Selected()
+			pr, ok := u.list.Selected()
 			return u.activePage() == "reviews" && ok && pr.Repository.NameWithOwner == "team/web"
 		})
 	}
 	pressDiff()
 	waitFor(func() bool { return diffContains("+[red]更新") })
 	u.app.QueueUpdateDraw(func() {
-		u.reviewDiff.Lines.SetCurrentItem(5)
-		u.key(tcell.NewEventKey(tcell.KeyRune, 'c', 0))
+		tab := tcell.NewEventKey(tcell.KeyTab, 0, 0)
+		if key, handled := u.Capture(tab); !handled || key != tab {
+			t.Error("差分を開いている間は Tab をボードのタブ切り替えに渡しません")
+		}
+		u.diff.Lines.SetCurrentItem(5)
+		u.Capture(tcell.NewEventKey(tcell.KeyRune, 'c', 0))
 	})
 	const comment = "この行の意図は？\n`[red]`"
-	waitFor(func() bool { return u.reviewDiff.Editor != nil })
+	waitFor(func() bool { return u.diff.Editor != nil })
 	for _, ch := range comment {
 		if ch == '\n' {
 			u.app.QueueEvent(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
@@ -153,12 +160,12 @@ esac
 			u.app.QueueEvent(tcell.NewEventKey(tcell.KeyRune, ch, 0))
 		}
 	}
-	waitFor(func() bool { return u.reviewDiff.Editor.GetText() == comment })
+	waitFor(func() bool { return u.diff.Editor.GetText() == comment })
 	write("revision", `{"baseRefOid":"base","headRefOid":"updated"}`)
 	submit := func() { u.app.QueueEvent(tcell.NewEventKey(tcell.KeyCtrlS, 0, 0)) }
 	submit()
 	waitFor(func() bool {
-		return strings.Contains(u.notice.GetText(false), "更新されています") && u.reviewDiff.Editor.GetText() == comment
+		return strings.Contains(u.notice.GetText(false), "更新されています") && u.diff.Editor.GetText() == comment
 	})
 	if _, err := os.Stat(filepath.Join(dir, "posted")); !os.IsNotExist(err) {
 		t.Fatal("古い差分に投稿されました")
@@ -166,7 +173,7 @@ esac
 	write("revision", `{"baseRefOid":"base","headRefOid":"head"}`)
 	submit()
 	waitFor(func() bool {
-		return u.reviewDiff.Editor == nil && strings.Contains(u.notice.GetText(false), "投稿しました")
+		return u.diff.Editor == nil && strings.Contains(u.notice.GetText(false), "投稿しました")
 	})
 	posted, err := os.ReadFile(filepath.Join(dir, "posted"))
 	var payload map[string]any
@@ -187,16 +194,16 @@ esac
 	pressDiff()
 	waitFor(func() bool { return diffContains("差分を取得できませんでした") })
 	back()
-	refresh := func() { u.app.QueueUpdateDraw(func() { u.key(tcell.NewEventKey(tcell.KeyRune, 'r', 0)) }) }
+	refresh := func() { u.app.QueueUpdateDraw(func() { u.Capture(tcell.NewEventKey(tcell.KeyRune, 'r', 0)) }) }
 	write("auth-error", "")
 	refresh()
-	waitFor(func() bool { return strings.Contains(u.reviewStatus, "gh auth login") && u.reviews.GetItemCount() == 2 })
+	waitFor(func() bool { return strings.Contains(u.status, "gh auth login") && u.list.GetItemCount() == 2 })
 	if err := os.Remove(filepath.Join(dir, "auth-error")); err != nil {
 		t.Fatal(err)
 	}
 	write("prs", "[]")
 	refresh()
 	waitFor(func() bool {
-		return strings.Contains(u.reviewStatus, "ありません") && u.reviews.GetItemCount() == 0
+		return strings.Contains(u.status, "ありません") && u.list.GetItemCount() == 0
 	})
 }

@@ -1,19 +1,18 @@
-package app
+package review
 
 import (
 	"context"
 	"strings"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/github"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/reviewlist"
 	"github.com/gdamore/tcell/v2"
 )
 
 const threadHint = "↑↓ スレッド選択  PgUp/PgDn 本文  r 返信  Ctrl+R 更新  Esc 差分へ"
 const replyHint = "Enter 改行  PgUp/PgDn 本文  Ctrl+S GitHub に返信  Esc 取消"
 
-type reviewThreads struct {
-	*reviewlist.Threads
+type threadSession struct {
+	*threadsView
 	ctx              context.Context
 	cancel           context.CancelFunc
 	pr               github.PullRequest
@@ -21,20 +20,20 @@ type reviewThreads struct {
 	replyTo          int64
 }
 
-func (u *boardUI) openReviewThreads() {
-	d := u.reviewDiff
+func (u *Tab) openReviewThreads() {
+	d := u.diff
 	ctx, cancel := context.WithCancel(d.ctx)
-	t := &reviewThreads{Threads: reviewlist.NewThreads(), ctx: ctx, cancel: cancel, pr: d.pr}
-	u.reviewThreads = t
-	u.pages.AddAndSwitchToPage("review-threads", t.Threads, true)
+	t := &threadSession{threadsView: newThreadsView(), ctx: ctx, cancel: cancel, pr: d.pr}
+	u.threads = t
+	u.Pages.AddAndSwitchToPage("review-threads", t.threadsView, true)
 	u.app.SetFocus(t.List)
 	u.hint.SetText(threadHint)
 	u.loadThreads("")
 }
 
 // 投稿成功後の再取得が失敗しても、返信そのものの結果は画面に残す。
-func (u *boardUI) loadThreads(status string) {
-	t := u.reviewThreads
+func (u *Tab) loadThreads(status string) {
+	t := u.threads
 	t.loading = true
 	u.notice.SetText(status + "レビューコメントを取得中…")
 	go func() {
@@ -61,8 +60,8 @@ func (u *boardUI) loadThreads(status string) {
 	}()
 }
 
-func (u *boardUI) reviewThreadsKey(event *tcell.EventKey) *tcell.EventKey {
-	t := u.reviewThreads
+func (u *Tab) threadsKey(event *tcell.EventKey) *tcell.EventKey {
+	t := u.threads
 	if t.sending {
 		return nil
 	}
@@ -86,9 +85,9 @@ func (u *boardUI) reviewThreadsKey(event *tcell.EventKey) *tcell.EventKey {
 	switch {
 	case key == tcell.KeyEscape:
 		t.cancel()
-		u.reviewThreads = nil
-		u.pages.RemovePage("review-threads").SwitchToPage("review-diff")
-		u.app.SetFocus(u.reviewDiff.Lines)
+		u.threads = nil
+		u.Pages.RemovePage("review-threads").SwitchToPage("review-diff")
+		u.app.SetFocus(u.diff.Lines)
 		u.hint.SetText(diffHint)
 		u.notice.SetText("")
 	case key == tcell.KeyCtrlR:
@@ -110,15 +109,15 @@ func (u *boardUI) reviewThreadsKey(event *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-func (u *boardUI) closeReplyEditor() {
-	t := u.reviewThreads
+func (u *Tab) closeReplyEditor() {
+	t := u.threads
 	t.CloseEditor()
 	u.app.EnablePaste(false).SetFocus(t.List)
 	u.hint.SetText(threadHint)
 }
 
-func (u *boardUI) sendReviewReply() {
-	t := u.reviewThreads
+func (u *Tab) sendReviewReply() {
+	t := u.threads
 	body := t.Editor.GetText()
 	if strings.TrimSpace(body) == "" {
 		u.notice.SetText("返信を入力してください")

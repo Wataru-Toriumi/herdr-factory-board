@@ -2,7 +2,7 @@ package app
 
 import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/projectpicker"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/projectpicker"
 	"github.com/rivo/tview"
 )
 

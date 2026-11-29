@@ -1,4 +1,4 @@
-package reviewlist
+package review
 
 import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/github"
@@ -6,15 +6,15 @@ import (
 	"github.com/rivo/tview"
 )
 
-type DiffView struct {
+type diffView struct {
 	*tview.Flex
 	Lines  *tview.List
 	rows   []diffRow
 	Editor *tview.TextArea
 }
 
-func NewDiffView() *DiffView {
-	v := &DiffView{
+func newDiffView() *diffView {
+	v := &diffView{
 		Flex:  tview.NewFlex().SetDirection(tview.FlexRow),
 		Lines: tview.NewList().ShowSecondaryText(false).SetHighlightFullLine(true).SetWrapAround(false),
 	}
@@ -39,12 +39,12 @@ func NewDiffView() *DiffView {
 	return v
 }
 
-func (v *DiffView) Message(msg string) {
+func (v *diffView) Message(msg string) {
 	v.rows = nil
 	v.Lines.Clear().AddItem(tview.Escape(msg), "", 0, nil)
 }
 
-func (v *DiffView) Load(diff string) {
+func (v *diffView) Load(diff string) {
 	v.rows = diffRows(diff)
 	if len(v.rows) == 0 {
 		v.Message("表示する差分はありません")
@@ -56,7 +56,7 @@ func (v *DiffView) Load(diff string) {
 	}
 }
 
-func (v *DiffView) Target() (github.DiffLine, bool) {
+func (v *diffView) Target() (github.DiffLine, bool) {
 	i := v.Lines.GetCurrentItem()
 	if i < 0 || i >= len(v.rows) {
 		return github.DiffLine{}, false
@@ -65,13 +65,13 @@ func (v *DiffView) Target() (github.DiffLine, bool) {
 	return t, t.Path != "" && t.Line > 0
 }
 
-func (v *DiffView) Edit(title string) {
+func (v *diffView) Edit(title string) {
 	v.Editor = tview.NewTextArea()
 	v.Editor.SetBorder(true).SetTitle(tview.Escape(title))
 	v.AddItem(v.Editor, 5, 0, false)
 }
 
-func (v *DiffView) CloseEditor() {
+func (v *diffView) CloseEditor() {
 	v.RemoveItem(v.Editor)
 	v.Editor = nil
 }

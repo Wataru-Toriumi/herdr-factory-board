@@ -5,10 +5,10 @@ import "github.com/gdamore/tcell/v2"
 func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 	key := event.Key()
 	switch u.activePage() {
-	case "review-threads":
-		return u.reviewThreadsKey(event)
-	case "review-diff":
-		return u.reviewDiffKey(event)
+	case "reviews":
+		if key, handled := u.reviews.Capture(event); handled {
+			return key
+		}
 	case "default-agent":
 		return event
 	case "directory":
@@ -60,7 +60,7 @@ func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 		u.switchView()
 		return nil
 	}
-	if u.currentView().handleKey(event) {
+	if handle := u.currentView().handleKey; handle != nil && handle(event) {
 		return nil
 	}
 	switch key {

@@ -3,7 +3,7 @@ package app
 import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/detail"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/detail"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 )

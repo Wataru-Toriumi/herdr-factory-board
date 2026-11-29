@@ -6,7 +6,7 @@ import (
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/scheduler"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/automation"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/automation"
 )
 
 func (u *boardUI) newScheduleList() *automation.List {
