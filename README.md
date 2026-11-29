@@ -16,6 +16,7 @@ Herdr のワークスペースで、Codex または Claude Code に作業を依�
 ## 開発・リリース
 
 - [開発環境とコードの構成](docs/development.md)
+- [v0.1.0 リリースノート](docs/releases/v0.1.0.md)
 - [GitHub Releases](https://github.com/Wataru-Toriumi/herdr-factory-board/releases)
 
 ## ライセンス
