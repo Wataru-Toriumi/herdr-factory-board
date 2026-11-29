@@ -5,6 +5,8 @@ import "github.com/gdamore/tcell/v2"
 func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 	key := event.Key()
 	switch u.activePage() {
+	case "review-threads":
+		return u.reviewThreadsKey(event)
 	case "review-diff":
 		return u.reviewDiffKey(event)
 	case "default-agent":

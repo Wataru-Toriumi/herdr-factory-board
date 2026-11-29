@@ -28,6 +28,7 @@ type boardUI struct {
 	reviews                       *reviewlist.List
 	reviewRequests                chan string
 	reviewDiff                    *reviewDiff
+	reviewThreads                 *reviewThreads
 	reviewBusy                    bool
 	reviewStatus                  string
 	showHistory                   bool
@@ -149,7 +150,7 @@ func (u *boardUI) showWorkDir() {
 	case "schedule-form":
 		u.context.SetText(u.scheduleForm.Context())
 		return
-	case "directory", "dictation", "review-diff":
+	case "directory", "dictation", "review-diff", "review-threads":
 		return
 	}
 	if u.tab == agentTab {
