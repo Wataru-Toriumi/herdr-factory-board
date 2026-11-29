@@ -30,7 +30,7 @@ CI は PR の作成・更新時と `main` への push 時に、Linux と macOS �
 | --- | --- | --- |
 | `src/tui` | ボードの表示、タブ切り替え、キー入力、作業先の選択 | [tui](../src/tui) と各画面のパッケージ |
 | `src/application` | コマンドの実行、予定の登録と起動、カードの実行・キャンセル・復旧 | [command](../src/application/command)、[scheduler](../src/application/scheduler)、[worker](../src/application/worker) |
-| `src/infrastructure` | ワークスペースごとの `board.json` の読み書きとロック、Herdr CLI によるペイン操作、GitHub CLI による PR の取得・表示 | [github](../src/infrastructure/github)、 [store](../src/infrastructure/store)、[herdr](../src/infrastructure/herdr) |
+| `src/infrastructure` | ワークスペースごとの `board.json` の読み書きとロック、Herdr CLI によるペイン操作、GitHub CLI による PR・差分・スレッドの取得とコメントの投稿 | [github](../src/infrastructure/github)、 [store](../src/infrastructure/store)、[herdr](../src/infrastructure/herdr) |
 | `src/domain` | カードの状態と設計・レビューの条件、定期実行の時刻判定と次回時刻の計算 | [board](../src/domain/board)、[schedule](../src/domain/schedule) |
 
 たとえば `every 15m` の入力は、TUI から `command` を経て `scheduler` に届きます。`scheduler` は `schedule` で間隔を設定し、`store` で保存します。画面更新時は TUI が `store` からボードを、`herdr` からペイン一覧を直接読み取ります。
@@ -68,6 +68,8 @@ CI は PR の作成・更新時と `main` への push 時に、Linux と macOS �
 画面ライブラリの `tview` と `tcell/v2` を直接 import できるのは、起動入口の `tui`、`app`、上の「TUI の構成」にある画面パッケージ、`widgets`、`terminal` です。全テストは `go test ./...`、依存関係だけなら `go test -count=1 -run '^TestPackageDependencies$' ./src` で確認できます。
 
 ## リリースノートを公開する
+
+利用者向けの変更点は [v0.1.0 のリリースノート](releases/v0.1.0.md) にまとめています。GitHub Releases はバージョンタグの push で公開します。
 
 1. リリースするバージョンを `herdr-plugin.toml` に設定し、`main` に取り込みます。
 2. 公開前に本文を確認したい場合は、GitHub CLI でプレビューします。初回の `v0.1.0` なら次のコマンドで生成できます。プレビューではタグや Release は作成されません。

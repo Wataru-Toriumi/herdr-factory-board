@@ -1,16 +1,23 @@
 # Factory Board
 
-Herdr TUI で作業をカードにして Codex または Claude Code に渡すプラグインです。手動タスクはタスクボードで、定期実行は自動化タブの履歴ボードで追跡し、終了後に担当エージェントの最終メッセージを読めます。
+Herdr のワークスペースで、Codex または Claude Code に作業を依頼する TUI プラグインです。手動タスクの設計・実装、定期実行の履歴、GitHub で自分に届いた PR レビュー依頼を、4つのタブから開けます。
 
-![Factory Board のタスクタブ。サンプルの手動タスクが、未着手・設計中・設計完了・進行中・レビュー中・完了・失敗／中止の7列に並ぶ。](docs/images/task-board.png)
+![タスクタブの表示例。複数プロジェクトのサンプルカードが未着手から完了、失敗・中止までの7列に並び、上部にエージェントの入力待ち件数が表示されている。](docs/images/task-board.png)
 
-## ドキュメント
+[セットアップと起動](docs/getting-started.md) の手順でボードを開き、タスクタブで `n` を押すと最初のカードを作成できます。タブの移動は `Tab`、逆方向は `Shift+Tab` です。
 
-- [セットアップと起動](docs/getting-started.md)
-- [ボードの操作とカードの実行](docs/board.md)
-- [定期実行](docs/automation.md)
+| タブ | できること |
+| --- | --- |
+| [タスク](docs/board.md) | カードごとに作業先と担当を選び、直接実行するか、設計案を確認してから実装を依頼します。カードの詳細では担当とチャットできます。 |
+| [エージェント](docs/board.md#タブの移動とエージェントの確認) | セッション内のエージェントと入力待ちの作業を確認し、`Enter` で担当ペインを開きます。 |
+| [レビュー](docs/board.md#pr-の差分にコメントする) | 自分にレビュー依頼が来た GitHub PR の差分を読み、行にコメントを投稿したり、既存スレッドに返信したりできます。 |
+| [自動化](docs/automation.md) | 毎日決まった時刻や指定した間隔で作業を実行し、`h` で予定と実行履歴を切り替えます。 |
+
+## 開発・リリース
+
 - [開発環境とコードの構成](docs/development.md)
-- [リリースノート](https://github.com/Wataru-Toriumi/herdr-factory-board/releases)
+- [v0.1.0 リリースノート](docs/releases/v0.1.0.md)
+- [GitHub Releases](https://github.com/Wataru-Toriumi/herdr-factory-board/releases)
 
 ## ライセンス
 
