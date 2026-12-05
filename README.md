@@ -13,6 +13,12 @@ Herdr のワークスペースで、Codex または Claude Code に作業を依�
 | [レビュー](docs/board.md#pr-の差分にコメントする) | 自分にレビュー依頼が来た GitHub PR の差分を読み、行にコメントを投稿したり、既存スレッドに返信したりできます。 |
 | [自動化](docs/automation.md) | 毎日決まった時刻や指定した間隔で作業を実行し、`h` で予定と実行履歴を切り替えます。 |
 
+## Spaces で進捗を確認する
+
+ボードを開くと、Herdr のワークスペース名が `factoryboard` に変わります。サイドバーの Spaces に進捗を表示すると、別のペインで作業中も、設計承認待ち・実装レビュー待ち・進行中の件数を確認できます。[Spaces の設定手順](docs/getting-started.md#spaces-にボードの進捗を表示する)
+
+![左側の Spaces に factoryboard と「設計承認待ち1件 · 進行中2件」が表示され、右側にタスクボードが開いている。](docs/images/factoryboard-spaces.png)
+
 ## 開発・リリース
 
 - [開発環境とコードの構成](docs/development.md)
