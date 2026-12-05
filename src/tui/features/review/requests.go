@@ -45,8 +45,12 @@ func (u *Tab) processReviews(ctx context.Context) {
 				case url != "":
 					u.status = "ブラウザで PR を開きました"
 				default:
-					u.list.Render(prs)
-					u.status = "自分へのレビュー依頼（全リポジトリ）"
+					u.prs = prs
+					u.list.Render(prs, u.repository)
+					if u.activePage() == "repositories" {
+						u.updateRepositories()
+					}
+					u.status = "自分へのレビュー依頼"
 					if len(prs) == 0 {
 						u.status = "自分へのレビュー依頼はありません"
 					}
