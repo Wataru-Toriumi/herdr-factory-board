@@ -109,10 +109,16 @@ esac
 		}
 	}
 	waitFor(func() bool { return u.activePage() == "reviews" && u.list.GetItemCount() == 2 })
-	u.app.QueueUpdateDraw(func() {
-		u.list.SetCurrentItem(1)
-		u.Capture(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+	press := func(key tcell.Key, r rune) { u.app.QueueEvent(tcell.NewEventKey(key, r, 0)) }
+	press(tcell.KeyRune, 'f')
+	waitFor(func() bool { return u.repositories.HasFocus() && u.repositories.GetItemCount() == 3 })
+	press(tcell.KeyDown, 0)
+	press(tcell.KeyDown, 0)
+	press(tcell.KeyEnter, 0)
+	waitFor(func() bool {
+		return u.list.HasFocus() && u.list.GetItemCount() == 1 && strings.Contains(u.list.GetTitle(), "team/web")
 	})
+	press(tcell.KeyEnter, 0)
 	waitFor(func() bool { return strings.Contains(u.status, "開きました") })
 	got, err := os.ReadFile(filepath.Join(dir, "opened"))
 	if err != nil || strings.TrimSpace(string(got)) != "https://github.com/team/web/pull/1" {
@@ -138,7 +144,7 @@ esac
 		u.app.QueueEvent(tcell.NewEventKey(tcell.KeyEscape, 0, 0))
 		waitFor(func() bool {
 			pr, ok := u.list.Selected()
-			return u.activePage() == "reviews" && ok && pr.Repository.NameWithOwner == "team/web"
+			return u.activePage() == "reviews" && ok && pr.Repository.NameWithOwner == "team/web" && u.list.GetItemCount() == 1
 		})
 	}
 	pressDiff()
@@ -197,10 +203,29 @@ esac
 	refresh := func() { u.app.QueueUpdateDraw(func() { u.Capture(tcell.NewEventKey(tcell.KeyRune, 'r', 0)) }) }
 	write("auth-error", "")
 	refresh()
-	waitFor(func() bool { return strings.Contains(u.status, "gh auth login") && u.list.GetItemCount() == 2 })
+	waitFor(func() bool { return strings.Contains(u.status, "gh auth login") && u.list.GetItemCount() == 1 })
 	if err := os.Remove(filepath.Join(dir, "auth-error")); err != nil {
 		t.Fatal(err)
 	}
+	// 選択中のリポジトリから依頼が消えても、他のリポジトリの PR は混ぜない。
+	write("prs", `[{"repository":{"nameWithOwner":"team/api"},"number":2,"title":"API","url":"https://github.com/team/api/pull/2"}]`)
+	refresh()
+	waitFor(func() bool { return u.list.GetItemCount() == 0 && strings.Contains(u.list.GetTitle(), "team/web") })
+	press(tcell.KeyRune, 'f')
+	press(tcell.KeyHome, 0)
+	press(tcell.KeyEscape, 0)
+	waitFor(func() bool { return u.list.HasFocus() && u.repository == "team/web" })
+	press(tcell.KeyRune, 'f')
+	waitFor(func() bool {
+		selected, ok := u.repositories.Selected()
+		return u.repositories.HasFocus() && ok && selected == "team/web"
+	})
+	press(tcell.KeyHome, 0)
+	press(tcell.KeyEnter, 0)
+	waitFor(func() bool {
+		pr, ok := u.list.Selected()
+		return u.list.HasFocus() && ok && pr.Repository.NameWithOwner == "team/api"
+	})
 	write("prs", "[]")
 	refresh()
 	waitFor(func() bool {
