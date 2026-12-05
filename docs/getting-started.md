@@ -21,7 +21,7 @@ herdr plugin link "$PWD"
 herdr plugin pane open --plugin wataru-toriumi.factory-board --entrypoint board
 ```
 
-ボードが開いたら、タスクタブで `n` を押して最初のカードを作成します。[ボードの操作](board.md)
+ボードを開くと、そのペインが属するワークスペースの表示名が `factoryboard` に変わります。名前はボードを閉じた後も残ります。タスクタブで `n` を押すと最初のカードを作成できます。[ボードの操作](board.md)
 
 ## キーバインドでボードを開く
 
@@ -36,6 +36,23 @@ description = "Factory Board を開く"
 ```
 
 設定を保存し、Herdr のセッション内で `herdr server reload-config` を実行します。既定のプレフィックスなら、**Ctrl+B を押して離し、次に Shift+B** を押すと、現在のペインにボードが開きます。
+
+## Spaces にボードの進捗を表示する
+
+Factory Board を開いている間、ワークスペースごとの「設計承認待ち」「実装レビュー待ち」「進行中」の件数を `$factory_board` に送ります。進行中には設計・実装・直接実行・定期実行の起動中と実行中のカードを含みます。集計対象はそのワークスペースの全プロジェクトです。
+
+`workspace report-metadata` に対応する Herdr で、`~/.config/herdr/config.toml` の Spaces の `rows` に `["$factory_board"]` を1行追加します。既定の行に追加する場合は次の構成になります。
+
+```toml
+[ui.sidebar.spaces]
+rows = [
+  ["state_icon", "workspace"],
+  ["branch", "git_status"],
+  ["$factory_board"],
+]
+```
+
+設定を保存して `herdr server reload-config` を実行し、デスクトップのサイドバーを展開してください。たとえば `設計承認待ち1件 · 進行中2件` と表示されます。対象がすべて0件になると行が消えます。同じワークスペースのボードをすべて閉じた場合は、最後の送信から1分で表示が消えます。[Herdr のサイドバー設定](https://herdr.dev/tui/docs/configuration/#sidebar-row-layouts)
 
 ## 旧版から更新する
 
