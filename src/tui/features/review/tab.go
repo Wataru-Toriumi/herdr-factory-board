@@ -27,7 +27,7 @@ func NewTab(app *tview.Application, contextLabel, hint, notice *tview.TextView) 
 		Pages: tview.NewPages(), app: app, context: contextLabel, hint: hint, notice: notice,
 		requests: make(chan string, 1),
 	}
-	u.list = newList(func() { u.requestReview("") }, u.requestReview, u.openReviewDiff)
+	u.list = newList()
 	u.AddPage("reviews", u.list, true, true)
 	return u
 }
@@ -63,13 +63,12 @@ func (u *Tab) activePage() string {
 // 一覧の未割り当てキーだけは、ボード共通の操作として扱う。
 func (u *Tab) Capture(event *tcell.EventKey) (*tcell.EventKey, bool) {
 	switch u.activePage() {
+	case "reviews":
+		return u.listKey(event)
 	case "review-diff":
 		return u.diffKey(event), true
 	case "review-threads":
 		return u.threadsKey(event), true
-	}
-	if u.list.HandleKey(event) {
-		return nil, true
 	}
 	return event, false
 }

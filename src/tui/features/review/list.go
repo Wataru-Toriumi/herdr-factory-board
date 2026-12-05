@@ -14,13 +14,10 @@ const ListHint = "↑↓ 選択  d 差分  Enter GitHubで開く  r 更新  Tab 
 
 type requestList struct {
 	*widgets.RowList[github.PullRequest]
-	refresh func()
-	open    func(string)
-	diff    func(github.PullRequest)
 }
 
-func newList(refresh func(), open func(string), diff func(github.PullRequest)) *requestList {
-	l := &requestList{RowList: widgets.NewRowList[github.PullRequest](), refresh: refresh, open: open, diff: diff}
+func newList() *requestList {
+	l := &requestList{RowList: widgets.NewRowList[github.PullRequest]()}
 	l.SetTitle(" GitHub のレビュー依頼 ")
 	return l
 }
@@ -32,20 +29,20 @@ func (l *requestList) Render(prs []github.PullRequest) {
 	l.SetTitle(fmt.Sprintf(" GitHub のレビュー依頼 %d件 ", len(prs)))
 }
 
-func (l *requestList) HandleKey(event *tcell.EventKey) bool {
+func (u *Tab) listKey(event *tcell.EventKey) (*tcell.EventKey, bool) {
 	switch {
 	case event.Key() == tcell.KeyEnter:
-		if pr, ok := l.Selected(); ok {
-			l.open(pr.URL)
+		if pr, ok := u.list.Selected(); ok {
+			u.requestReview(pr.URL)
 		}
 	case event.Key() == tcell.KeyRune && event.Rune() == 'd':
-		if pr, ok := l.Selected(); ok {
-			l.diff(pr)
+		if pr, ok := u.list.Selected(); ok {
+			u.openReviewDiff(pr)
 		}
 	case event.Key() == tcell.KeyRune && event.Rune() == 'r':
-		l.refresh()
+		u.requestReview("")
 	default:
-		return false
+		return event, false
 	}
-	return true
+	return nil, true
 }
