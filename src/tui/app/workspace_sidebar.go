@@ -11,8 +11,8 @@ import (
 )
 
 type workspaceSidebar struct {
-	id, lastSummary    string
-	refreshAt, retryAt time.Time
+	id, lastSummary  string
+	renewAt, retryAt time.Time
 }
 
 func (s *workspaceSidebar) update(ctx context.Context, bin string, b boardSnapshot) {
@@ -20,7 +20,9 @@ func (s *workspaceSidebar) update(ctx context.Context, bin string, b boardSnapsh
 		return
 	}
 	summary := workspaceSummary(b.state.Cards)
-	if summary == s.lastSummary && (summary == "" || b.readAt.Before(s.refreshAt)) {
+	changed := summary != s.lastSummary
+	renewalDue := summary != "" && !b.readAt.Before(s.renewAt)
+	if !changed && !renewalDue {
 		return
 	}
 	const ttl = time.Minute
@@ -30,7 +32,7 @@ func (s *workspaceSidebar) update(ctx context.Context, bin string, b boardSnapsh
 		return
 	}
 	s.lastSummary = summary
-	s.refreshAt = b.readAt.Add(ttl / 2)
+	s.renewAt = b.readAt.Add(ttl / 2)
 }
 
 func workspaceSummary(cards []board.Card) string {
