@@ -89,7 +89,7 @@ esac
 		t.Fatal("取得したエージェントが画面に反映されませんでした")
 	}
 	got, err := os.ReadFile(os.Getenv("LIST_GATE") + ".rename")
-	if err != nil || string(got) != "<workspace><rename><ws-board><factoryboard>" {
+	if err != nil || string(got) != "<workspace><rename><ws-board><🏭 factoryboard>" {
 		t.Fatalf("ボード起動時のワークスペース名変更 = %q, %v", got, err)
 	}
 }
