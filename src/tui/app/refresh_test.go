@@ -15,7 +15,12 @@ func TestInputWhileHerdrListingIsPending(t *testing.T) {
 	s := store.Store{Dir: t.TempDir()}
 	bin := filepath.Join(s.Dir, "herdr")
 	t.Setenv("LIST_GATE", filepath.Join(s.Dir, "release"))
+	t.Setenv("HERDR_WORKSPACE_ID", "ws-board")
 	script := `#!/bin/sh
+if [ "$1 $2" = "workspace rename" ]; then
+	printf '<%s>' "$@" >> "$LIST_GATE.rename"
+	exit 0
+fi
 case "$1" in
 	pane)
 		touch "$LIST_GATE.started"
@@ -82,6 +87,10 @@ esac
 	case <-listed:
 	case <-time.After(2 * time.Second):
 		t.Fatal("取得したエージェントが画面に反映されませんでした")
+	}
+	got, err := os.ReadFile(os.Getenv("LIST_GATE") + ".rename")
+	if err != nil || string(got) != "<workspace><rename><ws-board><factoryboard>" {
+		t.Fatalf("ボード起動時のワークスペース名変更 = %q, %v", got, err)
 	}
 }
 

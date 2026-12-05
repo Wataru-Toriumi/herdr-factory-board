@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/scheduler"
@@ -49,6 +50,12 @@ func readSession(ctx context.Context, bin string) sessionSnapshot {
 func (u *boardUI) poll(ctx context.Context) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
+	sidebar := workspaceSidebar{id: os.Getenv("HERDR_WORKSPACE_ID")}
+	if sidebar.id != "" {
+		if err := herdr.RenameWorkspace(ctx, u.herdr, sidebar.id, "factoryboard"); err != nil && ctx.Err() == nil {
+			u.app.QueueUpdateDraw(func() { u.notice.SetText("ワークスペース名を変更できませんでした: " + err.Error()) })
+		}
+	}
 	for {
 		session := readSession(ctx, u.herdr)
 		if ctx.Err() != nil {
@@ -59,6 +66,7 @@ func (u *boardUI) poll(ctx context.Context) {
 			return
 		}
 		u.app.QueueUpdateDraw(func() { u.applyRefresh(b, session) })
+		sidebar.update(ctx, u.herdr, b)
 		select {
 		case <-ctx.Done():
 			return

@@ -36,6 +36,19 @@ func ListWorkspaces(bin string) ([]Workspace, error) {
 	return ListWorkspacesContext(context.Background(), bin)
 }
 
+func RenameWorkspace(ctx context.Context, bin, workspace, label string) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, "workspace", "rename", workspace, label).CombinedOutput()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
 func ListWorkspacesContext(ctx context.Context, bin string) ([]Workspace, error) {
 	var response struct {
 		Result struct {
