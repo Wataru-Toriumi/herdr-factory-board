@@ -52,7 +52,7 @@ func (u *boardUI) poll(ctx context.Context) {
 	defer ticker.Stop()
 	sidebar := workspaceSidebar{id: os.Getenv("HERDR_WORKSPACE_ID")}
 	if sidebar.id != "" {
-		if err := herdr.RenameWorkspace(ctx, u.herdr, sidebar.id, "factoryboard"); err != nil && ctx.Err() == nil {
+		if err := herdr.RenameWorkspace(ctx, u.herdr, sidebar.id, "🏭 factoryboard"); err != nil && ctx.Err() == nil {
 			u.app.QueueUpdateDraw(func() { u.notice.SetText("ワークスペース名を変更できませんでした: " + err.Error()) })
 		}
 	}

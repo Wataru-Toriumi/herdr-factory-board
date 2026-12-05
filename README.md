@@ -15,9 +15,9 @@ Herdr のワークスペースで、Codex または Claude Code に作業を依�
 
 ## Spaces で進捗を確認する
 
-ボードを開くと、Herdr のワークスペース名が `factoryboard` に変わります。サイドバーの Spaces に進捗を表示すると、別のペインで作業中も、設計承認待ち・実装レビュー待ち・進行中の件数を確認できます。[Spaces の設定手順](docs/getting-started.md#spaces-にボードの進捗を表示する)
+ボードを開くと、Herdr のワークスペース名が `🏭 factoryboard` に変わります。サイドバーの Spaces に進捗を表示すると、別のペインで作業中も、設計承認待ち・実装レビュー待ち・進行中の件数を確認できます。[Spaces の設定手順](docs/getting-started.md#spaces-にボードの進捗を表示する)
 
-![左側の Spaces に factoryboard と「設計承認待ち1件 · 進行中2件」が表示され、右側にタスクボードが開いている。](docs/images/factoryboard-spaces.png)
+![左側の Spaces で factoryboard の名前の先頭に工場アイコンが付き、その下に「設計承認待ち1件 · 進行中2件」が表示されている。](docs/images/factoryboard-spaces.png)
 
 ## 開発・リリース
 

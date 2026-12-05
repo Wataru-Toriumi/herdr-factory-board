@@ -21,7 +21,7 @@ herdr plugin link "$PWD"
 herdr plugin pane open --plugin wataru-toriumi.factory-board --entrypoint board
 ```
 
-ボードを開くと、そのペインが属するワークスペースの表示名が `factoryboard` に変わります。名前はボードを閉じた後も残ります。タスクタブで `n` を押すと最初のカードを作成できます。[ボードの操作](board.md)
+ボードを開くと、そのペインが属するワークスペースの表示名が `🏭 factoryboard` に変わります。名前はボードを閉じた後も残ります。タスクタブで `n` を押すと最初のカードを作成できます。[ボードの操作](board.md)
 
 ## キーバインドでボードを開く
 
