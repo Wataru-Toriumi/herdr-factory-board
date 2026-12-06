@@ -1,7 +1,10 @@
 package app
 
 import (
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/command"
+	"fmt"
+
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/taskboard"
 )
 
@@ -34,15 +37,21 @@ func (u *boardUI) pickTaskProject() {
 	})
 }
 
-func (u *boardUI) saveTaskForm(prompt, agent string) {
+func (u *boardUI) saveTaskForm(prompt, agent string, mode board.TaskStartMode) {
 	dir := u.taskForm.Project
 	if dir == "" {
 		u.pickTaskProject()
 		return
 	}
 	u.notice.SetText("")
-	if err := u.runCommand(command.Command{Name: "add", Arg: prompt, Agent: agent}, dir); err == nil {
+	id, err := worker.CreateTask(u.store, u.herdr, dir, prompt, agent, mode)
+	if id != 0 {
 		u.closeTaskForm()
+		u.refresh()
+		u.notice.SetText(fmt.Sprintf("カード #%d を追加しました。作業先: %s", id, dir))
+	}
+	if err != nil {
+		u.notice.SetText(err.Error())
 	}
 }
 
