@@ -13,6 +13,7 @@ type Rule struct {
 	Time, Prompt, Dir, LastDate string
 	Agent                       string    `json:",omitempty"`
 	Interval                    *Interval `json:",omitempty"`
+	Paused                      bool      `json:",omitempty"`
 }
 
 // IndexByID は指定した予定番号の位置を返す。見つからなければ -1 を返す。
@@ -92,10 +93,29 @@ func (r Rule) Frequency() string {
 
 // Due は現在時刻までに未実行の予定があるかを返す。
 func (r Rule) Due(now time.Time) bool {
+	if r.Paused {
+		return false
+	}
 	if i := r.Interval; i != nil {
 		return i.period() > 0 && !i.NextRun.IsZero() && !now.Before(i.NextRun)
 	}
 	return r.LastDate < now.Format("2006-01-02") && r.Time <= now.Format("15:04")
+}
+
+// SetPaused は再開時に休止中の回を飛ばし、次の予定から実行する。
+func (r *Rule) SetPaused(paused bool, now time.Time) {
+	if r.Paused == paused {
+		return
+	}
+	r.Paused = paused
+	if paused {
+		return
+	}
+	if i := r.Interval; i != nil {
+		i.NextRun = now.Add(i.period())
+	} else if r.Time <= now.Format("15:04") {
+		r.LastDate = now.Format("2006-01-02")
+	}
 }
 
 // RecordOccurrence は Due が成立した予定の実行を記録し、履歴カードの作成元を返す。

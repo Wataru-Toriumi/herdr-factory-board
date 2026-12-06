@@ -42,5 +42,9 @@ func Build(allRules []schedule.Rule, dir string, active bool, err error) ViewMod
 }
 
 func RowLabels(r schedule.Rule) (string, string) {
-	return fmt.Sprintf("%s  %s", r.Frequency(), r.Prompt), fmt.Sprintf("#%d  %s", r.ID, r.Dir)
+	frequency := r.Frequency()
+	if r.Paused {
+		frequency = "一時停止中  " + frequency
+	}
+	return fmt.Sprintf("%s  %s", frequency, r.Prompt), fmt.Sprintf("#%d  %s", r.ID, r.Dir)
 }

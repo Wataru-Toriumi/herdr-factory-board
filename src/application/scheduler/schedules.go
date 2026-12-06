@@ -132,6 +132,13 @@ func ChangeSettings(s store.Store, seen schedule.Rule, timing, prompt, agent str
 	return conflict, err
 }
 
+func SetPaused(s store.Store, id int, paused bool) error {
+	return editSchedule(s, id, func(b *board.State, i int) error {
+		b.Schedules[i].SetPaused(paused, time.Now())
+		return nil
+	})
+}
+
 func Remove(s store.Store, id int) error {
 	return editSchedule(s, id, func(b *board.State, i int) error {
 		b.Schedules = append(b.Schedules[:i], b.Schedules[i+1:]...)
