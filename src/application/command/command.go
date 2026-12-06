@@ -31,16 +31,8 @@ func (cmd Command) Run(s store.Store, herdr, dir string) (*board.Card, error) {
 	case "dir":
 		return nil, s.RegisterProject(arg)
 	case "add":
-		if arg == "" {
-			return nil, errors.New("作業内容を入力してください")
-		}
-		return nil, s.Edit(func(b *board.State) error {
-			if dir == "" {
-				return errors.New("先に dir で作業先を指定してください")
-			}
-			b.NewCard(arg, dir, "").Agent = b.AgentForNewItem(cmd.Agent)
-			return nil
-		})
+		_, err := worker.CreateTask(s, herdr, dir, arg, cmd.Agent, board.SaveOnly)
+		return nil, err
 	case schedule.Daily, schedule.Every:
 		return nil, scheduler.Register(s, herdr, dir, cmd.Name, arg, cmd.Agent)
 	case "scheduler":

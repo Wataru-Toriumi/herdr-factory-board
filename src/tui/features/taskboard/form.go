@@ -9,17 +9,17 @@ import (
 	"github.com/rivo/tview"
 )
 
-const FormHint = "Enter 改行  Tab 項目移動  Ctrl+S 保存  Esc 取消  Ctrl+G 担当切替"
+const FormHint = "Enter 改行  Tab 項目移動  Ctrl+S 未着手で保存  Esc 取消  Ctrl+G 担当切替"
 
 type Form struct {
 	*tview.Form
 	Prompt                    *tview.TextArea
 	Project                   string
-	agent                     *tview.DropDown
+	agent, mode               *tview.DropDown
 	save, pickProject, cancel func()
 }
 
-func NewForm(project string, submit func(prompt, agent string), pickProject, cancel func()) *Form {
+func NewForm(project string, submit func(prompt, agent string, mode board.TaskStartMode), pickProject, cancel func()) *Form {
 	prompt := tview.NewTextArea().SetLabel("作業内容").SetSize(6, 0)
 	agent := tview.NewDropDown().SetLabel("担当")
 	agents := board.Agents()
@@ -28,12 +28,30 @@ func NewForm(project string, submit func(prompt, agent string), pickProject, can
 	}
 	agent.SetCurrentOption(0)
 	f := &Form{Form: tview.NewForm(), Prompt: prompt, Project: project, agent: agent, pickProject: pickProject, cancel: cancel}
-	f.save = func() {
+	save := func(mode board.TaskStartMode) {
 		index, _ := agent.GetCurrentOption()
-		submit(strings.TrimSpace(prompt.GetText()), agents[index])
+		submit(strings.TrimSpace(prompt.GetText()), agents[index], mode)
 	}
-	f.AddFormItem(prompt).AddFormItem(agent).
-		AddButton("保存", f.save).AddButton("作業先を選択", pickProject).AddButton("取消", cancel)
+	f.save = func() { save(board.SaveOnly) }
+	f.mode = tview.NewDropDown().SetLabel("保存後の動作")
+	selected := board.SaveOnly
+	f.AddFormItem(prompt).AddFormItem(agent).AddFormItem(f.mode).
+		AddButton("未着手で保存", func() { save(selected) }).AddButton("作業先を選択", pickProject).AddButton("取消", cancel)
+	for _, option := range []struct {
+		label string
+		mode  board.TaskStartMode
+	}{
+		{"未着手で保存", board.SaveOnly},
+		{"保存して設計開始", board.StartWithDesign},
+		{"保存して直接実行", board.StartDirectly},
+	} {
+		label, mode := option.label, option.mode
+		f.mode.AddOption(label, func() {
+			selected = mode
+			f.GetButton(0).SetLabel(label)
+		})
+	}
+	f.mode.SetCurrentOption(0)
 	f.SetBorder(true).SetTitle(" 新規タスク ")
 	return f
 }
@@ -51,12 +69,14 @@ func (f *Form) Context() string {
 }
 
 func (f *Form) HandleKey(event *tcell.EventKey) *tcell.EventKey {
-	if f.agent.IsOpen() {
+	if event.Key() == tcell.KeyCtrlS {
+		f.save()
+		return nil
+	}
+	if f.agent.IsOpen() || f.mode.IsOpen() {
 		return event
 	}
 	switch event.Key() {
-	case tcell.KeyCtrlS:
-		f.save()
 	case tcell.KeyEscape:
 		f.cancel()
 	case tcell.KeyCtrlP:

@@ -17,6 +17,15 @@ const (
 	Canceled             = "Canceled"
 )
 
+// TaskStartMode は手動カードの作成時に選ぶ初回の動作。
+type TaskStartMode int
+
+const (
+	SaveOnly TaskStartMode = iota
+	StartWithDesign
+	StartDirectly
+)
+
 type Card struct {
 	ID                          int
 	Prompt, Dir, Status, Source string

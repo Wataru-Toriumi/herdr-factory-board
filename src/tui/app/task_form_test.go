@@ -91,7 +91,8 @@ func TestTaskFormKeyboardAndPaste(t *testing.T) {
 		key(tcell.KeyEnter)
 		key(tcell.KeyDown)
 		key(tcell.KeyEnter)
-		key(tcell.KeyTab)
+		key(tcell.KeyTab) // 保存後の動作
+		key(tcell.KeyTab) // 確定ボタン
 		key(tcell.KeyEnter)
 		key(tcell.KeyCtrlC)
 	}()
@@ -101,5 +102,62 @@ func TestTaskFormKeyboardAndPaste(t *testing.T) {
 	b, err := s.Read()
 	if err != nil || len(b.Cards) != 1 || b.Cards[0].Prompt != "調査\n手順\n  詳細" || b.Cards[0].Agent != board.Claude {
 		t.Fatalf("キー入力から保存したタスク: %+v, %v", b.Cards, err)
+	}
+}
+
+func TestTaskFormStartModes(t *testing.T) {
+	for _, tc := range []struct {
+		name, button, bin, status, phase string
+		option, attempt                  int
+		shortcut                         bool
+	}{
+		{"設計開始", "保存して設計開始", "true", board.Starting, board.DesignPhase, 1, 1, false},
+		{"直接実行", "保存して直接実行", "true", board.Starting, "", 2, 1, false},
+		{"設計を選択中に未着手で保存", "保存して設計開始", "false", board.Todo, "", 1, 0, true},
+		{"設計の起動失敗", "保存して設計開始", "false", board.Failed, board.DesignPhase, 1, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := store.Store{Dir: t.TempDir()}
+			u := newBoardUI(s, tc.bin)
+			u.workDir = s.Dir
+			u.newTaskForm()
+			mode := u.taskForm.GetFormItemByLabel("保存後の動作").(*tview.DropDown)
+			mode.SetCurrentOption(tc.option)
+			u.key(tcell.NewEventKey(tcell.KeyCtrlG, 0, 0))
+			button := u.taskForm.GetButton(0)
+			if button.GetLabel() != tc.button {
+				t.Fatalf("確定ボタン = %q", button.GetLabel())
+			}
+			confirm := func() { button.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, 0), nil) }
+			confirm()
+			if u.activePage() != "task-form" {
+				t.Fatal("本文未入力でフォームが閉じました")
+			}
+			taskPromptField(u).SetText("作業する", true)
+			if tc.shortcut {
+				u.key(tcell.NewEventKey(tcell.KeyCtrlS, 0, 0))
+			} else {
+				confirm()
+			}
+			b, err := s.Read()
+			if err != nil || len(b.Cards) != 1 || u.activePage() != "tasks" {
+				t.Fatalf("保存後のカード = %+v, %v", b.Cards, err)
+			}
+			c := b.Cards[0]
+			if c.ID != 1 || c.Phase != tc.phase || c.Status != tc.status || c.Attempt != tc.attempt || c.Agent != board.Claude || c.Dir != s.Dir || c.Prompt != "作業する" {
+				t.Fatalf("作成したカード = %+v", c)
+			}
+			if tc.status == board.Failed {
+				if !strings.Contains(u.notice.GetText(false), "start 1") {
+					t.Fatal("再試行の案内がありません")
+				}
+				u.herdr = "true"
+				u.execute("start 1")
+				b, err = s.Read()
+				if err != nil || len(b.Cards) != 1 || b.Cards[0].Attempt != 2 || b.Cards[0].Phase != tc.phase || b.Cards[0].Status != board.Starting {
+					t.Fatalf("再試行後 = %+v, %v", b.Cards, err)
+				}
+			}
+		})
 	}
 }
