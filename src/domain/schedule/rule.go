@@ -9,6 +9,7 @@ import (
 
 // Rule はボードに保存する定期実行の予定を表す。
 type Rule struct {
+	Window
 	ID                          int
 	Time, Prompt, Dir, LastDate string
 	Agent                       string    `json:",omitempty"`
@@ -66,9 +67,11 @@ func (r *Rule) SetTiming(kind, when string, now time.Time) error {
 		return nil
 	}
 
-	parsed, err := time.Parse("15:04", when)
-	if err != nil || parsed.Format("15:04") != when {
+	if !clockValid(when) {
 		return errors.New("時刻は HH:MM の形式で指定してください")
+	}
+	if !r.Window.containsClock(when) {
+		return errors.New("毎日の実行時刻は実行時間帯の中に設定してください")
 	}
 	if r.Time != when {
 		r.Time = when
@@ -85,19 +88,27 @@ func (i Interval) period() time.Duration {
 
 // Frequency はボードに表示する頻度を返す。
 func (r Rule) Frequency() string {
+	label := r.Window.Label()
 	if r.Interval != nil {
-		return fmt.Sprintf("%d分おき", r.Interval.Minutes)
+		frequency := fmt.Sprintf("%d分おき", r.Interval.Minutes)
+		if label != "" {
+			return frequency + " · " + label
+		}
+		return frequency
 	}
-	return "毎日 " + r.Time
+	if label == "" {
+		return "毎日 " + r.Time
+	}
+	return r.Time + " · " + label
 }
 
 // Due は現在時刻までに未実行の予定があるかを返す。
 func (r Rule) Due(now time.Time) bool {
-	if r.Paused {
+	if r.Paused || !r.Window.Allows(now) {
 		return false
 	}
 	if i := r.Interval; i != nil {
-		return i.period() > 0 && !i.NextRun.IsZero() && !now.Before(i.NextRun)
+		return i.period() > 0 && !i.NextRun.IsZero() && !now.Before(i.NextRun) && r.Window.Allows(i.latest(now))
 	}
 	return r.LastDate < now.Format("2006-01-02") && r.Time <= now.Format("15:04")
 }
@@ -118,13 +129,17 @@ func (r *Rule) SetPaused(paused bool, now time.Time) {
 	}
 }
 
+// latest は登録した間隔に沿って、now 以前で最も新しい回の時刻を返す。
+func (i Interval) latest(now time.Time) time.Time {
+	return now.Add(-(now.Sub(i.NextRun) % i.period()))
+}
+
 // RecordOccurrence は Due が成立した予定の実行を記録し、履歴カードの作成元を返す。
 func (r *Rule) RecordOccurrence(now time.Time) string {
 	if i := r.Interval; i != nil {
 		// 休止中に複数回分を過ぎた場合も、登録時刻を基準に直近の一回を記録する。
-		period := i.period()
-		scheduled := now.Add(-(now.Sub(i.NextRun) % period))
-		i.NextRun = scheduled.Add(period)
+		scheduled := i.latest(now)
+		i.NextRun = scheduled.Add(i.period())
 		return fmt.Sprintf("定期 #%d %s", r.ID, scheduled.Format("2006-01-02 15:04"))
 	}
 	r.LastDate = now.Format("2006-01-02")

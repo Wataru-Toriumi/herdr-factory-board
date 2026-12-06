@@ -145,7 +145,10 @@ func TestScheduleFormPreservesPastedLines(t *testing.T) {
 		key(tcell.KeyCtrlJ)
 		typeText("  補足")
 		screen.PostEventWait(tcell.NewEventPaste(false))
-		key(tcell.KeyTab)
+		// 曜日・開始・終了の各欄を空欄のまま保存ボタンへ移動する。
+		for i := 0; i < 4; i++ {
+			key(tcell.KeyTab)
+		}
 		key(tcell.KeyEnter)
 		key(tcell.KeyCtrlC)
 	}()
@@ -464,5 +467,44 @@ func TestTimingConflictReloadsCurrentSetting(t *testing.T) {
 				t.Fatalf("競合解消後の保存: %+v, %v", b, err)
 			}
 		})
+	}
+}
+
+func TestScheduleFormCreatesAndEditsWindow(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	u := newBoardUI(s, "true")
+	u.workDir = s.Dir
+	u.refresh()
+	key := func(k tcell.Key, r rune) { u.key(tcell.NewEventKey(k, r, 0)) }
+	field := func(label string) *tview.InputField {
+		return u.scheduleForm.GetFormItemByLabel(label).(*tview.InputField)
+	}
+	key(tcell.KeyBacktab, 0)
+	key(tcell.KeyRune, 'i')
+	scheduleTimeField(u).SetText("15m")
+	schedulePromptField(u).SetText("確認する", true)
+	field("実行曜日").SetText("平日")
+	field("開始時刻").SetText("09:00")
+	key(tcell.KeyCtrlS, 0)
+	if u.activePage() != "schedule-form" || !strings.Contains(u.notice.GetText(false), "終了") {
+		t.Fatal("未入力の終了時刻が保存されました")
+	}
+	field("終了時刻").SetText("18:00")
+	key(tcell.KeyCtrlS, 0)
+	key(tcell.KeyEnter, 0)
+	if !strings.Contains(u.detail.GetText(false), "平日 09:00〜18:00") {
+		t.Fatal(u.detail.GetText(false))
+	}
+	key(tcell.KeyRune, 'e')
+	if field("実行曜日").GetText() != "月火水木金" || field("終了時刻").GetText() != "18:00" {
+		t.Fatal("保存した条件を読み込めません")
+	}
+	field("実行曜日").SetText("月水金")
+	field("開始時刻").SetText("")
+	field("終了時刻").SetText("")
+	key(tcell.KeyCtrlS, 0)
+	b, err := s.Read()
+	if err != nil || len(b.Schedules) != 1 || b.Schedules[0].Window != (schedule.Window{Days: "月水金"}) {
+		t.Fatalf("変更後の条件 = %+v, %v", b, err)
 	}
 }

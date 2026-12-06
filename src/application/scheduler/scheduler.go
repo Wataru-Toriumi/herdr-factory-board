@@ -10,6 +10,7 @@ import (
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
 )
@@ -55,6 +56,11 @@ func EnsureRunning(s store.Store, herdrBin string) error {
 
 // 同じ予定の二重実行を防ぐため、実行時刻の更新と履歴カードの作成を一度に保存する。
 func RunDue(s store.Store, herdrBin string, now time.Time) error {
+	return runDue(s, herdrBin, func() time.Time { return now })
+}
+
+func runDue(s store.Store, herdrBin string, clock func() time.Time) error {
+	now := clock()
 	b, err := s.Read()
 	if err != nil {
 		return err
@@ -74,12 +80,41 @@ func RunDue(s store.Store, herdrBin string, now time.Time) error {
 	// 前回の停止直前に保存した未実行の定期カードも起動する。
 	for _, c := range b.Cards {
 		if c.Status == board.Todo && c.Source != "" {
-			if launchErr := worker.Start(s, herdrBin, c.ID); launchErr != nil {
+			if launchErr := startPending(s, herdrBin, c.ID, clock); launchErr != nil {
 				err = errors.Join(err, launchErr)
 			}
 		}
 	}
 	return err
+}
+
+// 起動予約の直前に現在の予定と時刻を照合する。復帰直後や複数カードの起動中に
+// 終了時刻を越えた場合も、未起動カードを次の実行時間帯まで残す。
+func startPending(s store.Store, herdrBin string, id int, clock func() time.Time) error {
+	var attempt int
+	skip := errors.New("起動を見送る")
+	err := s.Edit(func(b *board.State) error {
+		c, err := b.FindCard(id)
+		if err != nil {
+			return err
+		}
+		if c.Status != board.Todo || c.Source == "" {
+			return skip
+		}
+		i := schedule.IndexByID(b.Schedules, c.SourceScheduleID())
+		if i >= 0 && !b.Schedules[i].Window.Allows(clock()) {
+			return skip
+		}
+		attempt = c.QueueAttempt()
+		return nil
+	})
+	if err == skip {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return worker.LaunchAttempt(s, herdrBin, id, attempt)
 }
 
 func Run(s store.Store, herdrBin string) error {
@@ -92,7 +127,7 @@ func Run(s store.Store, herdrBin string) error {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 	for {
-		if err := RunDue(s, herdrBin, time.Now()); err != nil {
+		if err := runDue(s, herdrBin, time.Now); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
 		<-ticker.C
