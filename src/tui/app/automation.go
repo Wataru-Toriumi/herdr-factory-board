@@ -39,7 +39,13 @@ func (u *boardUI) openScheduleForm(r schedule.Rule, kind string) {
 }
 
 func (u *boardUI) saveScheduleForm(r schedule.Rule, kind string, values automation.Settings) {
+	window, err := schedule.ParseWindow(values.Days, values.From, values.Until)
+	if err != nil {
+		u.notice.SetText(err.Error())
+		return
+	}
 	if r.ID == 0 {
+		r.Window = window
 		r.Agent, r.Prompt = values.Agent, values.Prompt
 		id, err := scheduler.RegisterRule(u.store, u.herdr, r, kind, values.Timing)
 		if id != 0 {
@@ -51,7 +57,7 @@ func (u *boardUI) saveScheduleForm(r schedule.Rule, kind string, values automati
 		return
 	}
 
-	current, err := scheduler.ChangeSettings(u.store, r, values.Timing, values.Prompt, values.Agent)
+	current, err := scheduler.ChangeSettingsInWindow(u.store, r, values.Timing, values.Prompt, values.Agent, window)
 	if err != nil {
 		if current != nil {
 			u.openScheduleForm(*current, current.TimingKind())

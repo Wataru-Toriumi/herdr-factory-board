@@ -38,6 +38,11 @@ func launchCard(s store.Store, herdrBin string, id int, prepare func(*board.Card
 	if err != nil {
 		return err
 	}
+	return LaunchAttempt(s, herdrBin, id, attempt)
+}
+
+// LaunchAttempt はロック内で起動予約を保存したカードのワーカーを開く。
+func LaunchAttempt(s store.Store, herdrBin string, id, attempt int) error {
 	launchErr := herdr.OpenPlugin(herdrBin, "worker", cardIDEnv+"="+strconv.Itoa(id), attemptEnv+"="+strconv.Itoa(attempt))
 	if launchErr == nil {
 		return nil

@@ -199,3 +199,29 @@ func TestChangeSettingsSavesFieldsTogether(t *testing.T) {
 		t.Fatalf("競合時の最新設定 = %+v, %v", current, err)
 	}
 }
+
+func TestPendingCardWaitsWhenWindowClosesBeforeLaunch(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	thu := time.Date(2026, 12, 3, 17, 59, 0, 0, time.Local)
+	if err := s.Edit(func(b *board.State) error {
+		b.AddSchedule(schedule.Rule{Time: "17:59", Dir: s.Dir, Window: schedule.Window{Days: "月火水木金", From: "09:00", Until: "18:00"}})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	clock := thu
+	if err := runDue(s, "true", func() time.Time { now := clock; clock = thu.Add(time.Minute); return now }); err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.Read()
+	if err != nil || len(b.Cards) != 1 || b.Cards[0].Status != board.Todo {
+		t.Fatalf("終了時刻の履歴 = %+v, %v", b.Cards, err)
+	}
+	if err := RunDue(s, "true", thu.Add(16*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	b, err = s.Read()
+	if err != nil || len(b.Cards) != 1 || b.Cards[0].Status != board.Starting {
+		t.Fatalf("翌日の起動 = %+v, %v", b.Cards, err)
+	}
+}

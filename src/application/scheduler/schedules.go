@@ -111,20 +111,23 @@ func setPrompt(r *schedule.Rule, value string) error {
 
 // ChangeSettings は編集中の設定をまとめて保存し、競合時は最新の予定を返す。
 func ChangeSettings(s store.Store, seen schedule.Rule, timing, prompt, agent string) (*schedule.Rule, error) {
+	return ChangeSettingsInWindow(s, seen, timing, prompt, agent, seen.Window)
+}
+
+func ChangeSettingsInWindow(s store.Store, seen schedule.Rule, timing, prompt, agent string, window schedule.Window) (*schedule.Rule, error) {
 	var conflict *schedule.Rule
 	err := editSchedule(s, seen.ID, func(b *board.State, i int) error {
 		r := &b.Schedules[i]
-		if r.TimingKind() != seen.TimingKind() || r.TimingValue() != seen.TimingValue() || r.Prompt != seen.Prompt || r.Agent != seen.Agent {
+		if r.TimingKind() != seen.TimingKind() || r.TimingValue() != seen.TimingValue() || r.Prompt != seen.Prompt || r.Agent != seen.Agent || r.Window != seen.Window {
 			conflict = r
 			return errors.New("別のペインで予定が変更されました。最新の設定を確認してください")
 		}
 		if err := setPrompt(r, prompt); err != nil {
 			return err
 		}
-		if timing != r.TimingValue() {
-			if err := r.SetTiming(r.TimingKind(), timing, time.Now()); err != nil {
-				return err
-			}
+		r.Window = window
+		if err := r.SetTiming(r.TimingKind(), timing, time.Now()); err != nil {
+			return err
 		}
 		r.Agent = agent
 		return nil

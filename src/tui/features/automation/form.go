@@ -14,6 +14,7 @@ const FormHint = "Tab 項目移動   Enter 本文で改行   Ctrl+S 保存   Esc
 
 type Settings struct {
 	Timing, Prompt, Agent string
+	Days, From, Until     string
 }
 
 type Form struct {
@@ -38,10 +39,17 @@ func NewForm(r schedule.Rule, kind string, submit func(Settings), cancel, agentC
 		cancel:       cancel,
 		agentChanged: agentChanged,
 	}
+	days := tview.NewInputField().SetLabel("実行曜日").SetPlaceholder("毎日 / 平日 / 月水金").SetText(r.Days)
+	from := tview.NewInputField().SetLabel("開始時刻").SetPlaceholder("09:00（空欄で終日）").SetText(r.From)
+	until := tview.NewInputField().SetLabel("終了時刻").SetPlaceholder("18:00（空欄で終日）").SetText(r.Until)
 	f.save = func() {
-		submit(Settings{Timing: strings.TrimSpace(timing.GetText()), Prompt: prompt.GetText(), Agent: f.agent})
+		submit(Settings{
+			Timing: strings.TrimSpace(timing.GetText()), Prompt: prompt.GetText(), Agent: f.agent,
+			Days: days.GetText(), From: from.GetText(), Until: until.GetText(),
+		})
 	}
-	f.AddFormItem(timing).AddFormItem(prompt).AddButton("保存", f.save).AddButton("取消", cancel)
+	f.AddFormItem(timing).AddFormItem(prompt).AddFormItem(days).AddFormItem(from).AddFormItem(until)
+	f.AddButton("保存", f.save).AddButton("取消", cancel)
 	title := " 定期実行の登録 "
 	if r.ID != 0 {
 		title = fmt.Sprintf(" 定期実行 #%d の編集 ", r.ID)
