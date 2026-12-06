@@ -16,6 +16,7 @@ const (
 	ChangeScheduleAgent
 	EditTiming
 	EditScheduleSettings
+	ToggleSchedulePause
 	OpenChat
 	ApplyChat
 )
@@ -34,6 +35,7 @@ func Shortcuts(card *board.Card, includeSchedule bool) ShortcutList {
 		if card == nil {
 			shortcuts = append(shortcuts,
 				Shortcut{'e', "予定を編集", EditScheduleSettings},
+				Shortcut{'s', "一時停止・再開", ToggleSchedulePause},
 				Shortcut{'g', "担当を変更", ChangeScheduleAgent},
 			)
 		}

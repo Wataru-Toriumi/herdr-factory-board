@@ -5,6 +5,34 @@ import (
 	"time"
 )
 
+func TestResumeSkipsMissedOccurrences(t *testing.T) {
+	now := time.Date(2026, 11, 23, 9, 0, 30, 0, time.Local)
+	for _, tc := range []struct {
+		name string
+		rule Rule
+		next time.Time
+	}{
+		{"間隔指定", Rule{Interval: &Interval{Minutes: 15, NextRun: now.Add(-time.Hour)}}, now.Add(15 * time.Minute)},
+		{"指定時刻より前", Rule{Time: "09:01"}, now.Truncate(time.Minute).Add(time.Minute)},
+		{"指定時刻と同じ分", Rule{Time: "09:00"}, now.Truncate(time.Minute).AddDate(0, 0, 1)},
+		{"指定時刻を過ぎた", Rule{Time: "08:59"}, now.Truncate(time.Minute).AddDate(0, 0, 1).Add(-time.Minute)},
+		{"当日分を実行済み", Rule{Time: "09:01", LastDate: "2026-11-23"}, now.Truncate(time.Minute).AddDate(0, 0, 1).Add(time.Minute)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := tc.rule
+			r.SetPaused(true, now.Add(-time.Hour))
+			if r.Due(now.AddDate(0, 0, 1)) {
+				t.Fatal("休止中の予定が実行対象になりました")
+			}
+			r.SetPaused(false, now)
+			r.SetPaused(false, now.Add(time.Second))
+			if r.Due(tc.next.Add(-time.Second)) || !r.Due(tc.next) {
+				t.Fatalf("再開後の初回予定が %v と一致しません: %+v", tc.next, r)
+			}
+		})
+	}
+}
+
 func TestDailyRegistrationFirstRun(t *testing.T) {
 	registered := time.Date(2026, 11, 23, 9, 0, 30, 0, time.Local)
 	for _, tc := range []struct {

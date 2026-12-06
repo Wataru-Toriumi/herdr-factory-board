@@ -14,6 +14,48 @@ import (
 	"github.com/rivo/tview"
 )
 
+func TestPauseAndResumeOneScheduleFromDetail(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	now := time.Now()
+	if err := s.Edit(func(b *board.State) error {
+		for _, prompt := range []string{"休止する予定", "継続する予定"} {
+			b.AddSchedule(schedule.Rule{Dir: s.Dir, Prompt: prompt, Interval: &schedule.Interval{Minutes: 15, NextRun: now}})
+		}
+		b.NewCard("既存の履歴", s.Dir, "定期 #1").ScheduleID = 1
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	u := newBoardUI(s, "true")
+	u.refresh()
+	u.key(tcell.NewEventKey(tcell.KeyBacktab, 0, 0))
+	u.key(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+	toggle := func() { u.key(tcell.NewEventKey(tcell.KeyRune, 's', 0)) }
+	toggle()
+	row, _ := u.schedules.GetItemText(0)
+	if !strings.Contains(row, "一時停止中") || !strings.Contains(u.detail.GetText(false), "一時停止中") {
+		t.Fatal("一覧と詳細に休止状態が表示されませんでした")
+	}
+	if err := s.Edit(func(b *board.State) error { b.RecordDueSchedules(now); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !b.Schedules[0].Paused || len(b.Cards) != 2 || b.Cards[0].Prompt != "既存の履歴" || b.Cards[1].ScheduleID != 2 {
+		t.Fatalf("休止中の予定と履歴 = %+v", b)
+	}
+	toggle()
+	b, err = s.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Schedules[0].Paused || b.Schedules[0].Interval.NextRun.Before(now.Add(15*time.Minute)) || len(b.Cards) != 2 || strings.Contains(u.detail.GetText(false), "一時停止中") {
+		t.Fatalf("再開後の予定と履歴 = %+v", b)
+	}
+}
+
 func TestEditSchedulePromptFromDetail(t *testing.T) {
 	s := store.Store{Dir: t.TempDir()}
 	nextRun := time.Now().UTC().Truncate(time.Second)

@@ -17,6 +17,9 @@ func ScheduleText(body string, id int, rule *schedule.Rule, showAgent bool) stri
 	timing := "解除済み"
 	if rule != nil {
 		timing = rule.Frequency()
+		if rule.Paused {
+			timing += "  一時停止中"
+		}
 		if showAgent {
 			timing += "  担当: " + board.AgentLabel(rule.Agent)
 		}
