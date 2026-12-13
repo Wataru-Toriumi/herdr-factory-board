@@ -14,6 +14,21 @@ import (
 	"github.com/rivo/tview"
 )
 
+func newDictationUI(t *testing.T, script string) *boardUI {
+	t.Helper()
+	u := newBoardUI(store.Store{Dir: t.TempDir()}, "")
+	u.voiceHelper = filepath.Join(t.TempDir(), "dictation")
+	if err := os.WriteFile(u.voiceHelper, []byte("#!/bin/sh\n"+script+"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if u.voice != nil {
+			u.voice.session.Cancel()
+		}
+	})
+	return u
+}
+
 func TestDictationForms(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -28,11 +43,7 @@ func TestDictationForms(t *testing.T) {
 		{"許可エラー", "error", "echo 'マイクの許可が必要です' >&2; exit 1", "前文後"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			u := newBoardUI(store.Store{Dir: t.TempDir()}, "")
-			u.voiceHelper = filepath.Join(t.TempDir(), "dictation")
-			if err := os.WriteFile(u.voiceHelper, []byte("#!/bin/sh\n"+tc.script+"\n"), 0700); err != nil {
-				t.Fatal(err)
-			}
+			u := newDictationUI(t, tc.script)
 			var field *tview.TextArea
 			page := "task-form"
 			switch tc.name {
@@ -55,11 +66,6 @@ func TestDictationForms(t *testing.T) {
 			if u.activePage() != "dictation" {
 				t.Fatalf("録音画面を開けません: %s", u.notice.GetText(false))
 			}
-			t.Cleanup(func() {
-				if u.voice != nil {
-					u.voice.session.Cancel()
-				}
-			})
 			waitFor := func(done func() bool) {
 				t.Helper()
 				until := time.Now().Add(3 * time.Second)
