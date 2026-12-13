@@ -1,13 +1,17 @@
 package app
 
 import (
+	"fmt"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/command"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/agentlist"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/detail"
 )
 
 func (u *boardUI) execute(line string) {
@@ -15,6 +19,22 @@ func (u *boardUI) execute(line string) {
 	u.notice.SetText("")
 	run := func(dir string) { u.runCommand(cmd, dir) }
 	switch cmd.Name {
+	case "archive":
+		if cmd.Arg != "" {
+			u.notice.SetText("archive は引数なしで実行してください")
+			return
+		}
+		count, err := u.store.ArchiveRuns()
+		if err != nil {
+			u.notice.SetText(err.Error())
+			return
+		}
+		u.refresh()
+		u.notice.SetText(fmt.Sprintf("定期実行の履歴を%d件退避しました", count))
+		return
+	case "history":
+		u.openArchive(cmd.Arg)
+		return
 	case "add":
 		if cmd.Arg != "" {
 			u.pickProject(u.workDir, false, run)
@@ -38,7 +58,11 @@ func (u *boardUI) runCommand(cmd command.Command, dir string) error {
 	} else if cmd.Name == "add" && u.workDir != "" && dir != u.workDir {
 		u.notice.SetText("チケットを追加しました。作業先: " + dir)
 	} else if c != nil {
-		u.openCardDetail(*c)
+		if _, err := u.board.state.FindCard(c.ID); err != nil {
+			u.openDetail(fmt.Sprintf("退避済み・定期 #%d", c.SourceScheduleID()), detail.CardText(*c), 0, nil)
+		} else {
+			u.openCardDetail(*c)
+		}
 	}
 	return err
 }
@@ -54,4 +78,27 @@ func (u *boardUI) focusAgent(row agentlist.Row) {
 	if err != nil {
 		u.notice.SetText(err.Error())
 	}
+}
+
+func (u *boardUI) openArchive(arg string) {
+	id, err := strconv.Atoi(arg)
+	if err != nil || id < 1 {
+		u.notice.SetText("history に予定番号を指定してください")
+		return
+	}
+	runs, err := u.store.ArchivedRuns(id)
+	if err != nil {
+		u.notice.SetText(err.Error())
+		return
+	}
+	if len(runs) == 0 {
+		u.notice.SetText("この予定の退避済み履歴はありません")
+		return
+	}
+	var text strings.Builder
+	text.WriteString("結果を読むには一覧に戻り、result カード番号 を実行してください。\n")
+	for _, c := range runs {
+		fmt.Fprintf(&text, "\n#%d  %s  %s", c.ID, c.Status, c.Source)
+	}
+	u.openDetail(fmt.Sprintf("退避済み・定期 #%d", id), text.String(), 0, nil)
 }

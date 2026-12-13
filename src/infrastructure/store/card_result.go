@@ -7,5 +7,16 @@ func (s Store) CardResult(id int) (*board.Card, error) {
 	if err != nil {
 		return nil, err
 	}
-	return b.FindCard(id)
+	c, missing := b.FindCard(id)
+	if missing == nil {
+		return c, nil
+	}
+	archived, err := s.readArchive()
+	if err != nil {
+		return nil, err
+	}
+	if card, ok := archived[id]; ok {
+		return &card, nil
+	}
+	return nil, missing
 }
