@@ -37,7 +37,17 @@ case "$1 $2" in
     test "$3" = --web && test "$4" = -- || exit 2
     echo "$5" > "$REVIEW_FIXTURE/opened"
     ;;
+  "api graphql")
+    test "$4" = github.com || exit 2
+    cat "$REVIEW_FIXTURE/states"
+    ;;
   "api --hostname")
+    if test "$6" = repos/team/web/pulls/1/reviews; then
+      test "$*" = "api --hostname github.com --method POST repos/team/web/pulls/1/reviews --input -" || exit 2
+      test ! -f "$REVIEW_FIXTURE/forbidden" || exit 1
+      cat >> "$REVIEW_FIXTURE/decisions"
+      exit $?
+    fi
     if test "$4" = --paginate; then
       test "$*" = "api --hostname github.com --paginate --slurp repos/team/web/pulls/1/comments?per_page=100&sort=created&direction=asc" || exit 2
       cat "$REVIEW_FIXTURE/threads"
@@ -188,6 +198,7 @@ esac
 	}
 
 	checkReviewReply(t, u, dir, waitFor)
+	checkDecisions(t, u, dir, waitFor, write)
 
 	back()
 	write("diff", "")
