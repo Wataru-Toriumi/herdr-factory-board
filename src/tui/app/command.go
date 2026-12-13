@@ -44,13 +44,21 @@ func (u *boardUI) execute(line string) {
 			u.notice.SetText("archive は引数なしで実行してください")
 			return
 		}
-		count, err := u.store.ArchiveRuns()
-		if err != nil {
-			u.notice.SetText(err.Error())
-			return
-		}
-		u.refresh()
-		u.notice.SetText(fmt.Sprintf("定期実行の履歴を%d件退避しました", count))
+		const progress = "定期実行の履歴を退避中…"
+		u.notice.SetText(progress)
+		go func() {
+			count, err := u.store.ArchiveRuns()
+			u.app.QueueUpdateDraw(func() {
+				if err != nil {
+					u.notice.SetText(err.Error())
+					return
+				}
+				u.refresh()
+				if u.notice.GetText(false) == progress {
+					u.notice.SetText(fmt.Sprintf("定期実行の履歴を%d件退避しました", count))
+				}
+			})
+		}()
 		return
 	case "history":
 		u.openArchive(cmd.Arg)
