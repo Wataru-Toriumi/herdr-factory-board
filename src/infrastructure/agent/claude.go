@@ -5,8 +5,6 @@ import (
 	"errors"
 	"io"
 	"os"
-
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 )
 
 func runClaude(ctx context.Context, req Request, lock *os.File) (string, string) {
@@ -15,17 +13,23 @@ func runClaude(ctx context.Context, req Request, lock *os.File) (string, string)
 		args = append(args, "--tools", "Read,Glob,Grep", "--disallowedTools", "mcp__*")
 	}
 	cmd := agentCommand(ctx, req, lock, "claude", args...)
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return board.Failed, err.Error()
-	}
+	// StdoutPipe を先に読み切ると、子プロセスが出力を保持したままのとき
+	// Wait に進めない。exec にコピーを任せ、WaitDelay を有効にする。
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	cmd.Stdout = writer
 	if err := cmd.Start(); err != nil {
+		writer.Close()
 		return req.outcome(ctx, "", err)
 	}
-	result, streamErr := readClaudeStream(stdout, os.Stdout)
-	// 不正なイベントがあってもパイプを最後まで読み、CLI が終了できるようにする。
+	done := make(chan error, 1)
+	go func() {
+		done <- cmd.Wait()
+		writer.Close()
+	}()
+	result, streamErr := readClaudeStream(reader, os.Stdout)
 	if streamErr != nil {
-		_, _ = io.Copy(io.Discard, stdout)
+		_, _ = io.Copy(io.Discard, reader)
 	}
-	return req.outcome(ctx, result, errors.Join(cmd.Wait(), streamErr))
+	return req.outcome(ctx, result, errors.Join(<-done, streamErr))
 }
