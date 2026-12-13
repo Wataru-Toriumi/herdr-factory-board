@@ -476,3 +476,34 @@ func TestSchedulerTimeoutKeepsRegistration(t *testing.T) {
 		t.Fatalf("保存済みの予定 = %+v, %v", b.Schedules, err)
 	}
 }
+
+func TestRunNowGuardsAndDailySchedule(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	r := schedule.Rule{Time: "09:00", LastDate: "2026-12-10", Prompt: "確認", Dir: s.Dir}
+	if err := s.Edit(func(b *board.State) error {
+		r.ID = b.AddSchedule(r)
+		b.NewCard("待機", s.Dir, "定期 #1")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RunNow(s, "true", r); err == nil {
+		t.Fatal("起動待ちと重複しました")
+	}
+	if err := s.EditCard(2, func(c *board.Card) error { c.Cancel(); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	stale := r
+	stale.Prompt = "変更前"
+	if _, err := RunNow(s, "true", stale); err == nil {
+		t.Fatal("変更前の設定で起動しました")
+	}
+	id, err := RunNow(s, "false", r)
+	if err == nil || id != 3 {
+		t.Fatalf("起動失敗: %d, %v", id, err)
+	}
+	b, err := s.Read()
+	if err != nil || b.Schedules[0] != r || b.Cards[1].Status != board.Failed {
+		t.Fatalf("起動失敗後: %+v, %v", b, err)
+	}
+}

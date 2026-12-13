@@ -580,3 +580,51 @@ func TestScheduleFormRejectsUnreachableWeekday(t *testing.T) {
 		t.Fatalf("編集失敗後の予定 = %+v, %v", b.Schedules, err)
 	}
 }
+
+func TestRunScheduleNowFromDetail(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	next := time.Now().UTC().Truncate(time.Second).Add(time.Hour)
+	if err := s.Edit(func(b *board.State) error {
+		b.AddSchedule(schedule.Rule{Dir: s.Dir, Prompt: "試す", Agent: board.Claude, Paused: true, Interval: &schedule.Interval{Minutes: 15, NextRun: next}})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	u := newBoardUI(s, "true")
+	u.refresh()
+	u.key(tcell.NewEventKey(tcell.KeyBacktab, 0, 0))
+	u.key(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+	run := func(confirm bool) {
+		t.Helper()
+		u.key(tcell.NewEventKey(tcell.KeyRune, 'r', 0))
+		name, dialog := u.pages.GetFrontPage()
+		if name != "run-now" {
+			t.Fatalf("確認画面: %s", name)
+		}
+		press := func(k tcell.Key) {
+			event := u.key(tcell.NewEventKey(k, 0, 0))
+			dialog.InputHandler()(event, func(p tview.Primitive) { u.app.SetFocus(p) })
+		}
+		if confirm {
+			press(tcell.KeyRight)
+		}
+		press(tcell.KeyEnter)
+	}
+	run(false)
+	if len(u.board.state.Cards) != 0 {
+		t.Fatal("取り消した予定が実行されました")
+	}
+	run(true)
+	run(true)
+	b, err := s.Read()
+	if err != nil || len(b.Cards) != 1 {
+		t.Fatalf("手動実行: %+v, %v", b, err)
+	}
+	c := b.Cards[0]
+	if c.ScheduleID != 1 || !strings.Contains(c.Source, "手動実行") || c.Prompt != "試す" || c.Dir != s.Dir || c.Agent != board.Claude || c.Status != board.Starting {
+		t.Fatalf("履歴: %+v", c)
+	}
+	if !b.Schedules[0].Paused || !b.Schedules[0].Interval.NextRun.Equal(next) {
+		t.Fatal("予定が変更されました")
+	}
+}

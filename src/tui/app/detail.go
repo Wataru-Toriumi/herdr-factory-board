@@ -30,6 +30,8 @@ func (u *boardUI) runDetailAction(action detail.Action) {
 		u.openTaskForm(c.Dir, c.Agent, c.Prompt)
 	case detail.RetryCard:
 		u.finishDetailAction(worker.Retry(u.store, u.herdr, *u.detail.Card()))
+	case detail.RunNow:
+		u.withDetailSchedule(u.confirmRunNow)
 	case detail.OpenChat:
 		u.openChat()
 	case detail.ApplyChat:

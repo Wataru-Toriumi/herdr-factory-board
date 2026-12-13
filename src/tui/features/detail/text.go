@@ -47,6 +47,9 @@ func attemptTiming(c board.Card, now time.Time) string {
 
 func CardText(c board.Card) string {
 	body := fmt.Sprintf("#%d  %s\n担当: %s\n作業先: %s\n", c.ID, c.Status, board.AgentLabel(c.Agent), c.Dir)
+	if c.Source != "" {
+		body += c.Source + "\n"
+	}
 	body += attemptTiming(c, time.Now())
 	if c.CanChat() {
 		body += "\n元の依頼\n"
