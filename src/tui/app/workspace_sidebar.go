@@ -48,14 +48,13 @@ func workspaceSummary(cards []board.Card) string {
 		}
 	}
 	var parts []string
-	if designReview > 0 {
-		parts = append(parts, fmt.Sprintf("設計承認待ち%d件", designReview))
+	add := func(label string, count int) {
+		if count > 0 {
+			parts = append(parts, fmt.Sprintf("%s%d件", label, count))
+		}
 	}
-	if resultReview > 0 {
-		parts = append(parts, fmt.Sprintf("実装レビュー待ち%d件", resultReview))
-	}
-	if running > 0 {
-		parts = append(parts, fmt.Sprintf("進行中%d件", running))
-	}
+	add("設計承認待ち", designReview)
+	add("実装レビュー待ち", resultReview)
+	add("進行中", running)
 	return strings.Join(parts, " · ")
 }
