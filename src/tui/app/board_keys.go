@@ -3,14 +3,21 @@ package app
 import "github.com/gdamore/tcell/v2"
 
 func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
-	if u.creatingWorktree {
+	if u.updatingWorktree {
 		return nil
 	}
 	key := event.Key()
 	switch u.activePage() {
 	case "task-search":
 		return u.search.HandleKey(event)
+	case "worktrees", "worktree-confirm":
+		return event
 	case "tasks":
+		if key == tcell.KeyRune && event.Rune() == 'W' {
+			u.notice.SetText("")
+			u.openWorktrees()
+			return nil
+		}
 		if key == tcell.KeyRune && event.Rune() == 'G' {
 			u.pickProject(u.workDir, false, u.pickDefaultAgent)
 			return nil

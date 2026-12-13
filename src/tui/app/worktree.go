@@ -20,11 +20,11 @@ func (u *boardUI) createWorktree(c board.Card) {
 		u.closeDetailInput()
 		u.notice.SetText("専用の Worktree を作成しています…")
 		u.hint.SetText("作成が完了するまでお待ちください")
-		u.creatingWorktree = true
+		u.updatingWorktree = true
 		go func() {
 			err := worker.CreateWorktree(u.store, c, strings.TrimSpace(value), base)
 			u.app.QueueUpdateDraw(func() {
-				u.creatingWorktree = false
+				u.updatingWorktree = false
 				u.detail.Render()
 				u.finishDetailAction(err)
 			})
