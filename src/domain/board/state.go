@@ -36,6 +36,14 @@ func (b *State) AddSchedule(rule schedule.Rule) int {
 	return rule.ID
 }
 
+func (b State) ScheduleByID(id int) (schedule.Rule, bool) {
+	i := schedule.IndexByID(b.Schedules, id)
+	if i < 0 {
+		return schedule.Rule{}, false
+	}
+	return b.Schedules[i], true
+}
+
 func (b State) HasDueSchedule(now time.Time) bool {
 	for _, r := range b.Schedules {
 		if r.Due(now) {
