@@ -13,11 +13,31 @@ func (u *boardUI) newTaskForm() {
 	if dir == "" && len(u.projects) == 1 {
 		dir = u.projects[0]
 	}
+	u.openTaskForm(dir, u.board.state.EffectiveDefaultAgent(), "")
+}
+
+func (u *boardUI) openTaskForm(dir, agent, prompt string) {
 	u.taskForm = taskboard.NewForm(dir, u.saveTaskForm, u.pickTaskProject, func() {
 		u.notice.SetText("")
 		u.closeTaskForm()
 	})
-	u.taskForm.SelectAgent(u.board.state.EffectiveDefaultAgent())
+	u.taskForm.SelectAgent(agent)
+	u.taskForm.Prompt.SetText(prompt, true)
+	u.showTaskForm()
+}
+
+func (u *boardUI) editTask(seen board.Card) {
+	u.taskForm = taskboard.NewEditForm(seen, func(prompt string) {
+		if err := u.store.ChangeCardPrompt(seen, prompt); err != nil {
+			u.notice.SetText(err.Error())
+			return
+		}
+		u.closeTaskForm()
+	}, u.closeTaskForm)
+	u.showTaskForm()
+}
+
+func (u *boardUI) showTaskForm() {
 	u.addVoiceButton(u.taskForm.Form, u.taskForm.Prompt)
 	u.pages.AddAndSwitchToPage("task-form", u.taskForm, true)
 	u.notice.SetText("")
@@ -25,7 +45,7 @@ func (u *boardUI) newTaskForm() {
 }
 
 func (u *boardUI) focusTaskForm() {
-	u.hint.SetText(u.voiceHint(taskboard.FormHint))
+	u.hint.SetText(u.voiceHint(u.taskForm.Hint()))
 	u.showWorkDir()
 	u.app.EnablePaste(true).SetFocus(u.taskForm)
 }
@@ -57,7 +77,15 @@ func (u *boardUI) saveTaskForm(prompt, agent string, mode board.TaskStartMode) {
 
 func (u *boardUI) closeTaskForm() {
 	u.pages.RemovePage("task-form")
+	editing := u.taskForm.Editing()
 	u.taskForm = nil
 	u.app.EnablePaste(false)
+	if editing {
+		u.pages.SwitchToPage("detail")
+		u.app.SetFocus(u.detail)
+		u.detail.Render()
+		u.finishDetailAction(nil)
+		return
+	}
 	u.switchView()
 }

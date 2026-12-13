@@ -2,9 +2,20 @@ package store
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 )
+
+func (s Store) ChangeCardPrompt(seen board.Card, prompt string) error {
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" {
+		return errors.New("作業内容を入力してください")
+	}
+	return s.editCardConfig(seen, "カードが更新されました。最新の詳細を確認してから編集し直してください", func(c *board.Card) {
+		c.Prompt = prompt
+	})
+}
 
 func (s Store) ChangeCardProject(seen board.Card, dir string) error {
 	return s.editCardConfig(seen, "チケットが更新されました。最新の作業先と状態を確認してください", func(c *board.Card) {

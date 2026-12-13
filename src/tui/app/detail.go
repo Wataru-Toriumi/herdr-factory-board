@@ -23,6 +23,11 @@ func (u *boardUI) openDetail(title, body string, scheduleID int, card *board.Car
 
 func (u *boardUI) runDetailAction(action detail.Action) {
 	switch action {
+	case detail.EditTask:
+		u.editTask(*u.detail.Card())
+	case detail.DuplicateTask:
+		c := u.detail.Card()
+		u.openTaskForm(c.Dir, c.Agent, c.Prompt)
 	case detail.OpenChat:
 		u.openChat()
 	case detail.ApplyChat:
