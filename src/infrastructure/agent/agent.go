@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 )
@@ -49,6 +50,8 @@ func agentCommand(ctx context.Context, req Request, lock *os.File, bin string, a
 		}
 		return err
 	}
+	// 実行時間は制限せず、終了後に残った入出力だけ待ち時間を制限する。
+	cmd.WaitDelay = time.Second
 	cmd.Dir = req.Dir
 	cmd.Stdin = strings.NewReader(req.Prompt)
 	cmd.Stderr = os.Stderr
