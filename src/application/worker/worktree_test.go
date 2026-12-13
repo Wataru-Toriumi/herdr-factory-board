@@ -86,7 +86,7 @@ func TestWorktreesPerTask(t *testing.T) {
 	for _, phase := range []string{"", board.DesignPhase, board.ImplementationPhase} {
 		c := first
 		c.Phase = phase
-		if taskRequest(c).dir != first.Worktree.Dir {
+		if taskRequest(c).Dir != first.Worktree.Dir {
 			t.Fatal("別の作業先に切り替わりました")
 		}
 	}

@@ -1,4 +1,4 @@
-package worker
+package agent
 
 import (
 	"context"
@@ -44,7 +44,7 @@ esac
 		{"", "truncated", board.Failed, "終了結果を取得できません", "元のタスク"},
 	} {
 		t.Run(tc.phase+"/"+tc.mode, func(t *testing.T) {
-			task := board.Card{Agent: board.Claude, Dir: t.TempDir(), Phase: tc.phase, Prompt: "元のタスク", Design: "承認済みの案"}
+			req := Request{Agent: board.Claude, Dir: t.TempDir(), ReadOnly: tc.phase == board.DesignPhase, Prompt: tc.prompt}
 			t.Setenv("PHASE", tc.phase)
 			t.Setenv("MODE", tc.mode)
 			lock, err := os.CreateTemp(t.TempDir(), "lock")
@@ -52,11 +52,11 @@ esac
 				t.Fatal(err)
 			}
 			defer lock.Close()
-			status, result := runAgent(context.Background(), taskRequest(task), lock, "")
+			status, result := Run(context.Background(), req, lock, "")
 			if status != tc.status || !strings.Contains(result, tc.result) {
 				t.Fatalf("状態 = %q, 結果 = %q", status, result)
 			}
-			prompt, err := os.ReadFile(filepath.Join(task.Dir, "prompt"))
+			prompt, err := os.ReadFile(filepath.Join(req.Dir, "prompt"))
 			if err != nil || !strings.Contains(string(prompt), tc.prompt) {
 				t.Fatalf("プロンプト = %q, %v", prompt, err)
 			}

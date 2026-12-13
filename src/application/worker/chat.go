@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/agent"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/worktree"
 )
@@ -113,19 +114,11 @@ func RunChatReply(s store.Store, args []string) error {
 	if !c.CanChat() || turn != len(c.Chat) || !c.Chat[turn-1].Pending() {
 		return errors.New("この相談は終了しています")
 	}
-	file, err := os.CreateTemp(s.Dir, ".chat-result-*")
-	if err != nil {
-		return finishChat(s, id, turn, board.Failed, err.Error())
-	}
-	defer os.Remove(file.Name())
-	if err := file.Close(); err != nil {
-		return finishChat(s, id, turn, board.Failed, err.Error())
-	}
 	// 別のペインで作業先を変更しても、送信時のプロジェクトで回答する。
 	dir, err := os.Getwd()
 	if err != nil {
 		return finishChat(s, id, turn, board.Failed, err.Error())
 	}
-	status, answer := runAgent(context.Background(), chatRequest(*c, dir), lock, file.Name())
+	status, answer := agent.Run(context.Background(), chatRequest(*c, dir), lock, s.Dir)
 	return finishChat(s, id, turn, status, answer)
 }
