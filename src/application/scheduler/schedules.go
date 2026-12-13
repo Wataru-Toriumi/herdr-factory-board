@@ -144,6 +144,12 @@ func SetPaused(s store.Store, id int, paused bool) error {
 
 func Remove(s store.Store, id int) error {
 	return editSchedule(s, id, func(b *board.State, i int) error {
+		for j := range b.Cards {
+			c := &b.Cards[j]
+			if c.Status == board.Todo && c.SourceScheduleID() == id {
+				c.Cancel()
+			}
+		}
 		b.Schedules = append(b.Schedules[:i], b.Schedules[i+1:]...)
 		return nil
 	})

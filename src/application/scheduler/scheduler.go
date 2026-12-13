@@ -79,7 +79,7 @@ func runDue(s store.Store, herdrBin string, clock func() time.Time) error {
 	}
 	// 前回の停止直前に保存した未実行の定期カードも起動する。
 	for _, c := range b.Cards {
-		if c.Status == board.Todo && c.Source != "" {
+		if c.Status == board.Todo && c.SourceScheduleID() > 0 {
 			if launchErr := startPending(s, herdrBin, c.ID, clock); launchErr != nil {
 				err = errors.Join(err, launchErr)
 			}
@@ -98,15 +98,17 @@ func startPending(s store.Store, herdrBin string, id int, clock func() time.Time
 		if err != nil {
 			return err
 		}
-		if c.Status != board.Todo || c.Source == "" {
-			return skip
-		}
 		scheduleID := c.SourceScheduleID()
-		if b.HasScheduleWorker(scheduleID) {
+		if c.Status != board.Todo || scheduleID <= 0 {
 			return skip
 		}
 		i := schedule.IndexByID(b.Schedules, scheduleID)
-		if i >= 0 && !b.Schedules[i].Window.Allows(clock()) {
+		if i < 0 {
+			// 旧版で解除された予定の待機カードも、起動せずに中止として保存する。
+			c.Cancel()
+			return nil
+		}
+		if c.Source == "" || b.HasScheduleWorker(scheduleID) || !b.Schedules[i].Window.Allows(clock()) {
 			return skip
 		}
 		attempt = c.QueueAttempt()
@@ -115,7 +117,7 @@ func startPending(s store.Store, herdrBin string, id int, clock func() time.Time
 	if err == skip {
 		return nil
 	}
-	if err != nil {
+	if err != nil || attempt == 0 {
 		return err
 	}
 	return worker.LaunchAttempt(s, herdrBin, id, attempt)
