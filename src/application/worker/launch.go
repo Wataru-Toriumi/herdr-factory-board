@@ -27,6 +27,18 @@ func Start(s store.Store, herdrBin string, id int) error {
 	})
 }
 
+var ErrTaskChanged = errors.New("カードが更新されたため起動しませんでした。最新の内容を確認してください")
+
+// StartSelected は一覧で確認した未着手の手動タスクだけを直接実行する。
+func StartSelected(s store.Store, herdrBin string, seen board.Card) error {
+	return launchCard(s, herdrBin, seen.ID, func(c *board.Card) error {
+		if !c.IsManual() || c.Status != board.Todo || !c.Equal(seen) {
+			return ErrTaskChanged
+		}
+		return nil
+	})
+}
+
 // Retry は詳細で確認した失敗だけを再試行する。
 func Retry(s store.Store, herdrBin string, seen board.Card) error {
 	return launchCard(s, herdrBin, seen.ID, func(c *board.Card) error {
