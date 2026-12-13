@@ -33,14 +33,26 @@ func Run(s store.Store) error {
 	defer lock.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGHUP)
 	defer stop()
+	agentLock := lock
 	var task board.Card
 	err = s.EditCard(id, func(c *board.Card) error {
 		if !c.MarkAttemptRunning(attempt, os.Getenv("HERDR_PANE_ID")) {
 			return errors.New("この起動要求は無効です")
 		}
 		task = *c
+		if scheduleID := c.SourceScheduleID(); scheduleID != 0 {
+			// 待機シェルには予定単位のロックを引き継ぎ、ワーカーが終了しても二重起動を防ぐ。
+			l, err := lockSchedule(s, scheduleID)
+			if err != nil {
+				return err
+			}
+			agentLock = l
+		}
 		return nil
 	})
+	if agentLock != lock {
+		defer agentLock.Close()
+	}
 	if err != nil {
 		return err
 	}
@@ -52,7 +64,7 @@ func Run(s store.Store) error {
 	if err := worktree.Verify(task); err != nil {
 		status, result = board.Failed, err.Error()
 	} else {
-		status, result = agent.Run(ctx, taskRequest(task), lock, s.Dir)
+		status, result = agent.Run(ctx, taskRequest(task), agentLock, s.Dir)
 	}
 	return s.EditCard(id, func(c *board.Card) error {
 		c.FinishAttempt(task.Attempt, task.Phase, status, result)
@@ -92,7 +104,12 @@ func Recover(s store.Store, id int) error {
 		return err
 	}
 	defer l.Close()
-	return s.EditCard(id, (*board.Card).RecoverInterruptedAttempt)
+	return s.EditCard(id, func(c *board.Card) error {
+		if err := CheckScheduleStopped(s, c.SourceScheduleID()); err != nil {
+			return err
+		}
+		return c.RecoverInterruptedAttempt()
+	})
 }
 
 func Focus(s store.Store, bin string, id int) error {

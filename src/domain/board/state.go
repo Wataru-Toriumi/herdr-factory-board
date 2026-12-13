@@ -69,8 +69,7 @@ func (b State) HasPendingSchedule(id int) bool {
 	return false
 }
 
-// RecordDueSchedules は前回分が残っている予定も時刻を進め、見送った回を繰り越さない。
-func (b *State) RecordDueSchedules(now time.Time) {
+func (b State) busyScheduleIDs() map[int]bool {
 	busy := make(map[int]bool)
 	for i := range b.Cards {
 		c := &b.Cards[i]
@@ -81,16 +80,23 @@ func (b *State) RecordDueSchedules(now time.Time) {
 			}
 		}
 	}
+	return busy
+}
+
+// RecordDueSchedules は前回分が残っている予定も時刻を進め、見送った回を繰り越さない。
+func (b *State) RecordDueSchedules(now time.Time, stopping map[int]bool) {
+	busy := b.busyScheduleIDs()
 	for i := range b.Schedules {
 		r := &b.Schedules[i]
-		if r.Due(now) {
-			source := r.RecordOccurrence(now)
-			if busy[r.ID] {
-				continue
-			}
-			card := b.NewCard(r.Prompt, r.Dir, source)
-			card.ScheduleID, card.Agent = r.ID, r.Agent
+		if !r.Due(now) {
+			continue
 		}
+		source := r.RecordOccurrence(now)
+		if busy[r.ID] || stopping[r.ID] {
+			continue
+		}
+		card := b.NewCard(r.Prompt, r.Dir, source)
+		card.ScheduleID, card.Agent = r.ID, r.Agent
 	}
 }
 

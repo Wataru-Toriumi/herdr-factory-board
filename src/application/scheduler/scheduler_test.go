@@ -330,7 +330,7 @@ func TestRunDueSkipsBusyIntervalWithoutShiftingNextRun(t *testing.T) {
 			first := time.Date(2026, 11, 23, 10, 15, 0, 0, time.Local)
 			if err := s.Edit(func(b *board.State) error {
 				b.AddSchedule(schedule.Rule{Dir: s.Dir, Interval: &schedule.Interval{Minutes: 15, NextRun: first}})
-				b.RecordDueSchedules(first)
+				b.RecordDueSchedules(first, nil)
 				if status == board.Running {
 					c := &b.Cards[0]
 					attempt := c.QueueAttempt()

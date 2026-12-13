@@ -47,8 +47,12 @@ func launchCard(s store.Store, herdrBin string, id int, prepare func(*board.Card
 		if err := prepare(c); err != nil {
 			return err
 		}
-		if scheduleID := c.SourceScheduleID(); b.HasScheduleWorker(scheduleID) {
+		scheduleID := c.SourceScheduleID()
+		if b.HasScheduleWorker(scheduleID) {
 			return fmt.Errorf("定期実行 #%d はすでに起動中または実行中です", scheduleID)
+		}
+		if err := CheckScheduleStopped(s, scheduleID); err != nil {
+			return err
 		}
 		attempt = c.QueueAttempt()
 		return nil

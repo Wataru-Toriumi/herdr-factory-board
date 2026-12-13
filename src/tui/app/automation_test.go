@@ -36,7 +36,7 @@ func TestPauseAndResumeOneScheduleFromDetail(t *testing.T) {
 	if !strings.Contains(row, "一時停止中") || !strings.Contains(u.detail.GetText(false), "一時停止中") {
 		t.Fatal("一覧と詳細に休止状態が表示されませんでした")
 	}
-	if err := s.Edit(func(b *board.State) error { b.RecordDueSchedules(now); return nil }); err != nil {
+	if err := s.Edit(func(b *board.State) error { b.RecordDueSchedules(now, nil); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	b, err := s.Read()
@@ -113,7 +113,7 @@ func TestEditSchedulePromptFromDetail(t *testing.T) {
 	if r.Prompt != "新しい内容\n\n  追加の手順" || r.Interval.Minutes != 15 || !r.Interval.NextRun.Equal(nextRun) || b.Cards[0].Prompt != "前の内容" {
 		t.Fatalf("保存後の予定と履歴 = %+v, %+v", r, b.Cards)
 	}
-	b.RecordDueSchedules(nextRun)
+	b.RecordDueSchedules(nextRun, nil)
 	if len(b.Cards) != 2 || b.Cards[1].Prompt != r.Prompt {
 		t.Fatalf("次の実行カード = %+v", b.Cards)
 	}
