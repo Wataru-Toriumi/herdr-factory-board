@@ -23,19 +23,17 @@ func (c Command) Output(parent context.Context, args ...string) ([]byte, error) 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.Name, args...)
 	cmd.Dir, cmd.Stdin, cmd.WaitDelay = c.Dir, c.Stdin, c.WaitDelay
-	var out []byte
-	var err error
+	capture := cmd.Output
 	if c.Combined {
-		out, err = cmd.CombinedOutput()
-	} else {
-		out, err = cmd.Output()
+		capture = cmd.CombinedOutput
 	}
+	out, err := capture()
 	// 投稿などが正常終了した直後のキャンセルで、成功を失敗に変えない。
 	if err == nil {
 		return out, nil
 	}
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
+	if cause := ctx.Err(); cause != nil {
+		return nil, cause
 	}
 	// CLI 終了後に子プロセスがパイプを保持した場合、出力は完全とは限らない。
 	if errors.Is(err, exec.ErrWaitDelay) {
