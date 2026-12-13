@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
@@ -65,6 +66,19 @@ func launchCard(s store.Store, herdrBin string, id int, prepare func(*board.Card
 		}
 		if err := CheckScheduleStopped(s, scheduleID); err != nil {
 			return err
+		}
+		// 待機中の定期カードは、コマンドから起動する場合も現在の予定に従う。
+		if c.Status == board.Todo && !c.IsManual() {
+			rule, ok := b.ScheduleByID(scheduleID)
+			if !ok {
+				return fmt.Errorf("定期実行 #%d がありません", scheduleID)
+			}
+			if c.Source == "" {
+				return fmt.Errorf("#%d の実行元を確認できません", id)
+			}
+			if !rule.Window.Allows(time.Now()) {
+				return fmt.Errorf("定期実行 #%d は実行時間外です。次の実行時間帯までお待ちください", scheduleID)
+			}
 		}
 		attempt = c.QueueAttempt()
 		return nil
