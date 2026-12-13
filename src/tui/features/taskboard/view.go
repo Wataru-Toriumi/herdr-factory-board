@@ -19,11 +19,11 @@ type View struct {
 	lists     [LaneCount]*widgets.RowList[Row]
 	lane      int
 	compact   bool
-	execute   func(string)
+	execute   func(string, board.Card)
 	focusLane func(tview.Primitive)
 }
 
-func NewView(mode Mode, execute func(string), focusLane func(tview.Primitive)) *View {
+func NewView(mode Mode, execute func(string, board.Card), focusLane func(tview.Primitive)) *View {
 	columns := mode.columns()
 	v := &View{Flex: tview.NewFlex(), mode: mode, columns: columns, lane: columns[0], execute: execute, focusLane: focusLane}
 	for _, i := range v.columns {
@@ -119,7 +119,7 @@ func (v *View) HandleKey(event *tcell.EventKey) bool {
 			return false
 		}
 		if c, ok := v.SelectedCard(); ok {
-			v.execute(fmt.Sprintf("result %d", c.ID))
+			v.execute("result", c)
 		}
 	default:
 		return false
@@ -139,5 +139,5 @@ func (v *View) activateCard() {
 	case c.Status == board.Running:
 		action = "open"
 	}
-	v.execute(fmt.Sprintf("%s %d", action, c.ID))
+	v.execute(action, c)
 }

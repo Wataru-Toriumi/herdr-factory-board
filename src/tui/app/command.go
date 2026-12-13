@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -8,11 +9,30 @@ import (
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/command"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/agentlist"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/detail"
 )
+
+func (u *boardUI) executeCard(action string, card board.Card) {
+	if action != "start" {
+		u.execute(fmt.Sprintf("%s %d", action, card.ID))
+		return
+	}
+	u.notice.SetText("")
+	err := worker.StartSelected(u.store, u.herdr, card)
+	if u.refresh() && errors.Is(err, worker.ErrTaskChanged) {
+		// 作業先が変わり、絞り込み中の一覧から消えた場合も最新の内容を表示する。
+		if current, findErr := u.board.state.FindCard(card.ID); findErr == nil {
+			u.openCardDetail(*current)
+		}
+	}
+	if err != nil {
+		u.notice.SetText(err.Error())
+	}
+}
 
 func (u *boardUI) execute(line string) {
 	cmd := command.Parse(line)

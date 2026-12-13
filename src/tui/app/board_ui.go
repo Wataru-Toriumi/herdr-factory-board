@@ -69,10 +69,10 @@ func newBoardUI(s store.Store, herdr string) *boardUI {
 		footer:      tview.NewPages(),
 	}
 	u.schedules = u.newScheduleList()
-	u.tasks = taskboard.NewView(taskboard.Manual, u.execute, u.focusBoardLane("tasks"))
+	u.tasks = taskboard.NewView(taskboard.Manual, u.executeCard, u.focusBoardLane("tasks"))
 	u.pendingReviews = taskboard.NewPendingReviews()
 	u.reviews = review.NewTab(u.app, u.context, u.hint, u.notice)
-	u.history = taskboard.NewView(taskboard.RunHistory, u.execute, u.focusBoardLane("history"))
+	u.history = taskboard.NewView(taskboard.RunHistory, u.executeCard, u.focusBoardLane("history"))
 	u.agents = agentlist.NewList(u.focusAgent)
 	u.detail = detail.NewView(u.schedules.ByID, func(hint string) { u.hint.SetText(hint) })
 	u.registerTabs()
