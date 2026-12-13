@@ -69,23 +69,30 @@ func Start(helper string) (*Session, error) {
 			updates <- Update{Ready: true}
 		}
 		body, readErr := io.ReadAll(reader)
-		err := cmd.Wait()
-		text := strings.TrimSpace(string(body))
-		switch {
-		case ctx.Err() != nil:
+		waitErr := cmd.Wait()
+		if ctx.Err() != nil {
 			return
-		case err != nil:
-			if message := strings.TrimSpace(diagnostic.String()); message != "" {
-				err = errors.New(message)
-			}
-		case readErr != nil:
-			err = readErr
-		case header != "ready\n" || text == "":
-			err = errors.New("音声を認識できませんでした")
 		}
-		updates <- Update{Text: text, Err: err}
+		text := strings.TrimSpace(string(body))
+		updates <- Update{Text: text, Err: recognitionError(header, text, diagnostic.String(), waitErr, readErr)}
 	}()
 	return &Session{Updates: updates, input: input, cancel: cancel}, nil
+}
+
+func recognitionError(header, text, diagnostic string, waitErr, readErr error) error {
+	if waitErr != nil {
+		if message := strings.TrimSpace(diagnostic); message != "" {
+			return errors.New(message)
+		}
+		return waitErr
+	}
+	if readErr != nil {
+		return readErr
+	}
+	if header != "ready\n" || text == "" {
+		return errors.New("音声を認識できませんでした")
+	}
+	return nil
 }
 
 func (s *Session) Stop() error {
