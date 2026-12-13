@@ -49,11 +49,7 @@ func agentCommand(ctx context.Context, req agentRequest, lock *os.File, bin stri
 
 func (req agentRequest) outcome(ctx context.Context, result string, runErr error) (string, string) {
 	result = strings.TrimSpace(result)
-	if ctx.Err() != nil {
-		return board.Canceled, result
-	}
-	var exitErr *exec.ExitError
-	if errors.As(runErr, &exitErr) && (exitErr.ExitCode() == 130 || exitErr.Sys().(syscall.WaitStatus).Signal() == syscall.SIGINT) {
+	if ctx.Err() != nil || interrupted(runErr) {
 		return board.Canceled, result
 	}
 	if runErr != nil {
@@ -66,4 +62,12 @@ func (req agentRequest) outcome(ctx context.Context, result string, runErr error
 		return board.Done, "終了コード 0（最終メッセージなし）"
 	}
 	return board.Done, result
+}
+
+func interrupted(err error) bool {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return false
+	}
+	return exit.ExitCode() == 130 || exit.Sys().(syscall.WaitStatus).Signal() == syscall.SIGINT
 }
