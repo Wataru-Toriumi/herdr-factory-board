@@ -12,16 +12,17 @@ import (
 	"time"
 )
 
-func writeTestCLI(t *testing.T, bin, body string) {
+func newTestCLI(t *testing.T, body string) string {
 	t.Helper()
+	bin := filepath.Join(t.TempDir(), "herdr")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
+	return bin
 }
 
 func TestListResponses(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "herdr")
-	writeTestCLI(t, bin, "printf '%s' \"$LIST_OUTPUT\"\nexit \"$LIST_EXIT\"")
+	bin := newTestCLI(t, "printf '%s' \"$LIST_OUTPUT\"\nexit \"$LIST_EXIT\"")
 	t.Setenv("LIST_EXIT", "0")
 	t.Setenv("LIST_OUTPUT", `{"result":{"panes":[],"workspaces":[]}}`)
 	panes, err := ListPanes(bin)
@@ -54,6 +55,11 @@ func TestListResponses(t *testing.T) {
 }
 
 func TestPaneCommands(t *testing.T) {
+	// 並列実行中の書き換えを避け、応答ごとに別の実行ファイルを用意する。
+	timeout := newTestCLI(t, "sleep 5; exit 0")
+	success := newTestCLI(t, "sleep 0.05; exit 0")
+	failure := newTestCLI(t, "echo 'Herdr error' >&2; exit 7")
+
 	for _, tc := range []struct {
 		name string
 		run  func(string) error
@@ -66,24 +72,20 @@ func TestPaneCommands(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			bin := filepath.Join(t.TempDir(), "herdr")
 			// シェルの終了後も子プロセスが出力パイプを保持する。
-			writeTestCLI(t, bin, "sleep 5; exit 0")
 			start := time.Now()
-			err := tc.run(bin)
+			err := tc.run(timeout)
 			if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), tc.name) || !strings.Contains(err.Error(), "タイムアウト") {
 				t.Fatalf("タイムアウトの通知 = %v", err)
 			}
 			if elapsed := time.Since(start); elapsed >= 4*time.Second {
 				t.Fatalf("CLI の応答待ちが長すぎます: %v", elapsed)
 			}
-			writeTestCLI(t, bin, "sleep 0.05; exit 0")
-			if err := tc.run(bin); err != nil {
+			if err := tc.run(success); err != nil {
 				t.Fatalf("再試行: %v", err)
 			}
-			writeTestCLI(t, bin, "echo 'Herdr error' >&2; exit 7")
 			var exit *exec.ExitError
-			if err := tc.run(bin); !errors.As(err, &exit) || exit.ExitCode() != 7 || !strings.Contains(err.Error(), "Herdr error") {
+			if err := tc.run(failure); !errors.As(err, &exit) || exit.ExitCode() != 7 || !strings.Contains(err.Error(), "Herdr error") {
 				t.Fatalf("CLI の異常終了 = %v", err)
 			}
 		})
