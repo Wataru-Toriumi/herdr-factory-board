@@ -17,6 +17,13 @@ type Settings struct {
 	Days, From, Until     string
 }
 
+func RuleSettings(r schedule.Rule) Settings {
+	return Settings{
+		Timing: r.TimingValue(), Prompt: r.Prompt, Agent: r.Agent,
+		Days: r.Days, From: r.From, Until: r.Until,
+	}
+}
+
 type Form struct {
 	*tview.Form
 	Prompt                     *tview.TextArea
@@ -24,24 +31,24 @@ type Form struct {
 	save, cancel, agentChanged func()
 }
 
-func NewForm(r schedule.Rule, kind string, submit func(Settings), cancel, agentChanged func()) *Form {
+func NewForm(r schedule.Rule, kind string, initial Settings, submit func(Settings), cancel, agentChanged func()) *Form {
 	label, example := "毎日の時刻", "09:00"
 	if kind == schedule.Every {
 		label, example = "実行間隔", "15m"
 	}
-	timing := tview.NewInputField().SetLabel(label).SetPlaceholder(example).SetFieldWidth(12).SetText(r.TimingValue())
-	prompt := tview.NewTextArea().SetLabel("実行内容").SetSize(6, 0).SetText(r.Prompt, true)
+	timing := tview.NewInputField().SetLabel(label).SetPlaceholder(example).SetFieldWidth(12).SetText(initial.Timing)
+	prompt := tview.NewTextArea().SetLabel("実行内容").SetSize(6, 0).SetText(initial.Prompt, true)
 	f := &Form{
 		Form:         tview.NewForm(),
 		Prompt:       prompt,
 		dir:          r.Dir,
-		agent:        r.Agent,
+		agent:        initial.Agent,
 		cancel:       cancel,
 		agentChanged: agentChanged,
 	}
-	days := tview.NewInputField().SetLabel("実行曜日").SetPlaceholder("毎日 / 平日 / 月水金").SetText(r.Days)
-	from := tview.NewInputField().SetLabel("開始時刻").SetPlaceholder("09:00（空欄で終日）").SetText(r.From)
-	until := tview.NewInputField().SetLabel("終了時刻").SetPlaceholder("18:00（空欄で終日）").SetText(r.Until)
+	days := tview.NewInputField().SetLabel("実行曜日").SetPlaceholder("毎日 / 平日 / 月水金").SetText(initial.Days)
+	from := tview.NewInputField().SetLabel("開始時刻").SetPlaceholder("09:00（空欄で終日）").SetText(initial.From)
+	until := tview.NewInputField().SetLabel("終了時刻").SetPlaceholder("18:00（空欄で終日）").SetText(initial.Until)
 	f.save = func() {
 		submit(Settings{
 			Timing: strings.TrimSpace(timing.GetText()), Prompt: prompt.GetText(), Agent: f.agent,
