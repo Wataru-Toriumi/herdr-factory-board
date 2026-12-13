@@ -5,6 +5,22 @@ import "github.com/gdamore/tcell/v2"
 func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 	key := event.Key()
 	switch u.activePage() {
+	case "tasks":
+		if key == tcell.KeyRune && event.Rune() == 'w' {
+			u.openPendingReviews()
+			return nil
+		}
+	case "pending-reviews":
+		switch key {
+		case tcell.KeyEnter:
+			u.openSelectedReview()
+		case tcell.KeyEscape:
+			u.notice.SetText("")
+			u.switchView()
+		default:
+			return event
+		}
+		return nil
 	case "reviews":
 		if key, handled := u.reviews.Capture(event); handled {
 			return key

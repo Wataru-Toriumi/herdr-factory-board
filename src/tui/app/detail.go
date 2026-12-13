@@ -17,6 +17,7 @@ func (u *boardUI) openCardDetail(c board.Card) {
 func (u *boardUI) openDetail(title, body string, scheduleID int, card *board.Card) {
 	u.detail.Open(title, body, scheduleID, card)
 	u.pages.SwitchToPage("detail")
+	u.showWorkDir()
 	u.app.SetFocus(u.detail)
 }
 

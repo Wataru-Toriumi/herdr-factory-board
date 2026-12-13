@@ -97,8 +97,10 @@ func (u *boardUI) applyRefresh(b boardSnapshot, session sessionSnapshot) {
 }
 
 // 操作直後は保存済みボードを読み直し、Herdr の一覧には直近の取得結果を使う。
-func (u *boardUI) refresh() {
-	u.renderBoard(readBoard(u.store))
+func (u *boardUI) refresh() bool {
+	snapshot := readBoard(u.store)
+	u.renderBoard(snapshot)
+	return snapshot.readErr == nil
 }
 
 func (u *boardUI) renderBoard(snapshot boardSnapshot) {
@@ -114,6 +116,10 @@ func (u *boardUI) renderBoard(snapshot boardSnapshot) {
 	u.projects = b.ProjectDirs()
 	u.schedules.Render(b.Schedules, u.workDir, u.board.active, u.board.schedulerErr)
 	switch u.activePage() {
+	case "pending-reviews":
+		if u.renderPendingReviews() == 0 {
+			u.closeEmptyPendingReviews()
+		}
 	case "detail":
 		u.detail.Refresh(b)
 	case "chat":

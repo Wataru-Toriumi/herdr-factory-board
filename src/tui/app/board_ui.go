@@ -25,6 +25,7 @@ type boardUI struct {
 	herdr                         string
 	pages                         *tview.Pages
 	tasks, history                *taskboard.View
+	pendingReviews                *taskboard.PendingReviews
 	reviews                       *review.Tab
 	showHistory                   bool
 	agents                        *agentlist.List
@@ -65,11 +66,13 @@ func newBoardUI(s store.Store, herdr string) *boardUI {
 	}
 	u.schedules = u.newScheduleList()
 	u.tasks = taskboard.NewView(taskboard.Manual, u.execute, u.focusBoardLane("tasks"))
+	u.pendingReviews = taskboard.NewPendingReviews()
 	u.reviews = review.NewTab(u.app, u.context, u.hint, u.notice)
 	u.history = taskboard.NewView(taskboard.RunHistory, u.execute, u.focusBoardLane("history"))
 	u.agents = agentlist.NewList(u.focusAgent)
 	u.detail = detail.NewView(u.schedules.ByID, func(hint string) { u.hint.SetText(hint) })
 	u.registerTabs()
+	u.pages.AddPage("pending-reviews", u.pendingReviews, true, false)
 	u.pages.AddPage("detail", u.detail, true, false)
 	u.footer.AddPage("keys", u.hint, true, true).AddPage("input", u.input, true, false)
 	root := tview.NewFlex().SetDirection(tview.FlexRow).
@@ -127,7 +130,15 @@ func (u *boardUI) activePage() string {
 }
 
 func (u *boardUI) showWorkDir() {
-	switch u.activePage() {
+	switch page, _ := u.pages.GetFrontPage(); page {
+	case "pending-reviews":
+		u.context.SetText("プロジェクト: すべて")
+		return
+	case "detail":
+		if c := u.detail.Card(); c != nil && c.Dir != "" {
+			u.context.SetText("プロジェクト: " + c.Dir)
+			return
+		}
 	case "reviews":
 		u.context.SetText(u.reviews.Context())
 		return
