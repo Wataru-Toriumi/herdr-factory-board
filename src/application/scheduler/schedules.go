@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
@@ -122,7 +123,7 @@ func ChangeSettingsInWindow(s store.Store, seen schedule.Rule, timing, prompt, a
 	var conflict *schedule.Rule
 	err := editSchedule(s, seen.ID, func(b *board.State, i int) error {
 		r := &b.Schedules[i]
-		if r.TimingKind() != seen.TimingKind() || r.TimingValue() != seen.TimingValue() || r.Prompt != seen.Prompt || r.Agent != seen.Agent || r.Window != seen.Window {
+		if settingsChanged(*r, seen) {
 			conflict = r
 			return errors.New("別のペインで予定が変更されました。最新の設定を確認してください")
 		}
@@ -137,6 +138,34 @@ func ChangeSettingsInWindow(s store.Store, seen schedule.Rule, timing, prompt, a
 		return nil
 	})
 	return conflict, err
+}
+
+func settingsChanged(r, seen schedule.Rule) bool {
+	return r.TimingKind() != seen.TimingKind() || r.TimingValue() != seen.TimingValue() ||
+		r.Prompt != seen.Prompt || r.Agent != seen.Agent || r.Window != seen.Window
+}
+
+// RunNow は定期実行の時刻や休止状態を更新せず、確認済みの設定で1回だけ起動する。
+func RunNow(s store.Store, herdrBin string, seen schedule.Rule) (int, error) {
+	var id, attempt int
+	err := editSchedule(s, seen.ID, func(b *board.State, i int) error {
+		r := b.Schedules[i]
+		if settingsChanged(r, seen) || r.Dir != seen.Dir || r.Paused != seen.Paused {
+			return errors.New("予定が変更されました。最新の設定を確認してください")
+		}
+		if b.HasScheduleWorker(r.ID) || b.HasPendingSchedule(r.ID) {
+			return fmt.Errorf("定期実行 #%d は起動待ち、起動中または実行中です", r.ID)
+		}
+		source := fmt.Sprintf("定期 #%d 手動実行 %s", r.ID, time.Now().Format("2006-01-02 15:04"))
+		c := b.NewCard(r.Prompt, r.Dir, source)
+		c.ScheduleID, c.Agent = r.ID, r.Agent
+		id, attempt = c.ID, c.QueueAttempt()
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return id, worker.LaunchAttempt(s, herdrBin, id, attempt)
 }
 
 func SetPaused(s store.Store, id int, paused bool) error {

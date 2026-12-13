@@ -51,6 +51,9 @@ func CardText(c board.Card) string {
 	if c.CanChat() {
 		body += "\n元の依頼\n"
 	}
+	if c.Source != "" {
+		body += c.Source + "\n"
+	}
 	body += c.Prompt
 	if phase := c.PhaseLabel(); phase != "" {
 		body += "\n\n" + phase
