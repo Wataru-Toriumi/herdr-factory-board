@@ -115,6 +115,18 @@ func (u *boardUI) renderBoard(snapshot boardSnapshot) {
 	b := u.board.state
 	u.projects = b.ProjectDirs()
 	u.schedules.Render(b.Schedules, u.workDir, u.board.active, u.board.schedulerErr)
+	u.refreshPage(b)
+	u.tasks.Render(b.Cards, u.projects, u.workDir)
+	u.history.Render(b.Cards, u.projects, u.workDir)
+	if u.board.schedulerErr != nil {
+		u.notice.SetText(u.board.schedulerErr.Error())
+	}
+	u.showWorkDir()
+	u.agents.Render(agentlist.Build(u.panes, u.spaces, b.Cards))
+	u.updateHeader()
+}
+
+func (u *boardUI) refreshPage(b board.State) {
 	switch u.activePage() {
 	case "task-search":
 		u.renderTaskSearch()
@@ -127,12 +139,4 @@ func (u *boardUI) renderBoard(snapshot boardSnapshot) {
 	case "chat":
 		u.refreshChat(b)
 	}
-	u.tasks.Render(b.Cards, u.projects, u.workDir)
-	u.history.Render(b.Cards, u.projects, u.workDir)
-	if u.board.schedulerErr != nil {
-		u.notice.SetText(u.board.schedulerErr.Error())
-	}
-	u.showWorkDir()
-	u.agents.Render(agentlist.Build(u.panes, u.spaces, b.Cards))
-	u.updateHeader()
 }
