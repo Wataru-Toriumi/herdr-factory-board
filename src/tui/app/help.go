@@ -10,6 +10,7 @@ import (
 func (u *boardUI) help() {
 	var text strings.Builder
 	fmt.Fprintln(&text, "タスクを選んで v で詳細を表示。Enter で開始・担当ペインへ移動・結果表示。")
+	fmt.Fprintln(&text, "タスク一覧の w で全プロジェクトの設計承認待ち・実装レビュー待ちを確認します。Esc で元の一覧に戻ります。")
 	fmt.Fprintln(&text, "カードの詳細で x を押すと、そのタスクをキャンセルします。定期実行の次回以降の予定は継続します。")
 	fmt.Fprintln(&text, "手動タスクの詳細で c を押すと担当に相談できます。Ctrl+S で送信。設計・実装のレビューでは f で会話を作業に反映します。")
 	fmt.Fprintln(&text, "手動タスクの詳細で d から設計。設計案を確認し、a で承認・実装、r でコメントして再設計。実装後はレビュー中のカードで結果を確認し、a で完了。")
