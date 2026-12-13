@@ -61,10 +61,11 @@ func (r *Rule) SetTiming(kind, when string, now time.Time) error {
 		if err != nil || period < time.Minute || period%time.Minute != 0 {
 			return errors.New("間隔は 15m のように1分単位で指定してください")
 		}
-		if r.Interval == nil || r.Interval.period() != period {
-			r.Interval = &Interval{Minutes: int64(period / time.Minute), NextRun: now.Add(period)}
+		next := r.Interval
+		if next == nil || next.period() != period {
+			next = &Interval{Minutes: int64(period / time.Minute), NextRun: now.Add(period)}
 		}
-		return nil
+		return r.setInterval(next, now)
 	}
 
 	if !clockValid(when) {
@@ -79,6 +80,16 @@ func (r *Rule) SetTiming(kind, when string, now time.Time) error {
 			r.LastDate = now.Format("2006-01-02")
 		}
 	}
+	return nil
+}
+
+func (r *Rule) setInterval(next *Interval, now time.Time) error {
+	candidate := *r
+	candidate.Interval, candidate.Paused = next, false
+	if _, ok := candidate.NextOccurrence(now); !ok {
+		return errors.New("実行機会がありません。実行間隔・実行曜日・時間帯を変更してください")
+	}
+	r.Interval = next
 	return nil
 }
 
@@ -114,19 +125,22 @@ func (r Rule) Due(now time.Time) bool {
 }
 
 // SetPaused は再開時に休止中の回を飛ばし、次の予定から実行する。
-func (r *Rule) SetPaused(paused bool, now time.Time) {
+func (r *Rule) SetPaused(paused bool, now time.Time) error {
 	if r.Paused == paused {
-		return
+		return nil
+	}
+	if !paused {
+		if i := r.Interval; i != nil {
+			next := &Interval{Minutes: i.Minutes, NextRun: now.Add(i.period())}
+			if err := r.setInterval(next, now); err != nil {
+				return err
+			}
+		} else if r.Time <= now.Format("15:04") {
+			r.LastDate = now.Format("2006-01-02")
+		}
 	}
 	r.Paused = paused
-	if paused {
-		return
-	}
-	if i := r.Interval; i != nil {
-		i.NextRun = now.Add(i.period())
-	} else if r.Time <= now.Format("15:04") {
-		r.LastDate = now.Format("2006-01-02")
-	}
+	return nil
 }
 
 // latest は登録した間隔に沿って、now 以前で最も新しい回の時刻を返す。

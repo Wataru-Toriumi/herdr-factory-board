@@ -509,3 +509,74 @@ func TestScheduleFormCreatesAndEditsWindow(t *testing.T) {
 		t.Fatalf("変更後の条件 = %+v, %v", b, err)
 	}
 }
+
+func TestNextOccurrenceInScheduleListAndDetail(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	// 次の金曜日の時間帯終了後から、月曜の最初の回を求める。
+	now := time.Now()
+	friday := time.Date(now.Year(), now.Month(), now.Day()+7+int(time.Friday-now.Weekday()), 20, 7, 0, 0, time.Local)
+	if err := s.Edit(func(b *board.State) error {
+		for _, minutes := range []int64{15, 7 * 24 * 60} {
+			b.AddSchedule(schedule.Rule{
+				Dir: s.Dir, Prompt: "動作確認",
+				Window:   schedule.Window{Days: "月火水木金", From: "09:00", Until: "18:00"},
+				Interval: &schedule.Interval{Minutes: minutes, NextRun: friday},
+			})
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	u := newBoardUI(s, "true")
+	u.refresh()
+	press := func(k tcell.Key) { u.key(tcell.NewEventKey(k, 0, 0)) }
+	press(tcell.KeyBacktab)
+	for i, want := range []string{"次回 " + friday.AddDate(0, 0, 3).Format("2006-01-02") + " 09:07", "実行機会なし"} {
+		u.schedules.SetCurrentItem(i)
+		_, label := u.schedules.GetItemText(i)
+		press(tcell.KeyEnter)
+		detail := u.detail.GetText(false)
+		if !strings.Contains(label, want) || !strings.Contains(detail, want) {
+			t.Fatalf("一覧 = %q, 詳細 = %q, 期待値 = %q", label, detail, want)
+		}
+		press(tcell.KeyEscape)
+	}
+}
+
+func TestScheduleFormRejectsUnreachableWeekday(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	u := newBoardUI(s, "true")
+	u.workDir = s.Dir
+	press := func(k tcell.Key) { u.key(tcell.NewEventKey(k, 0, 0)) }
+	key := func(ch rune) { u.key(tcell.NewEventKey(tcell.KeyRune, ch, 0)) }
+	press(tcell.KeyBacktab)
+	key('i')
+	scheduleTimeField(u).SetText("168h")
+	schedulePromptField(u).SetText("元の依頼", true)
+	setDays := func(days string) {
+		u.scheduleForm.GetFormItemByLabel("実行曜日").(*tview.InputField).SetText(days)
+	}
+	unreachable := string([]rune("日月火水木金土")[(time.Now().Weekday()+3)%7])
+	reject := func() {
+		t.Helper()
+		setDays(unreachable)
+		press(tcell.KeyCtrlS)
+		if u.activePage() != "schedule-form" || !strings.Contains(u.notice.GetText(false), "実行曜日") {
+			t.Fatalf("入力エラー後の画面 = %s, 案内 = %q", u.activePage(), u.notice.GetText(false))
+		}
+	}
+	reject()
+	if b, err := s.Read(); err != nil || len(b.Schedules) != 0 {
+		t.Fatalf("登録失敗後の予定 = %+v, %v", b.Schedules, err)
+	}
+	setDays("")
+	press(tcell.KeyCtrlS)
+	press(tcell.KeyEnter)
+	key('e')
+	schedulePromptField(u).SetText("編集中の依頼", true)
+	reject()
+	b, err := s.Read()
+	if err != nil || len(b.Schedules) != 1 || b.Schedules[0].Days != "" || b.Schedules[0].Prompt != "元の依頼" {
+		t.Fatalf("編集失敗後の予定 = %+v, %v", b.Schedules, err)
+	}
+}

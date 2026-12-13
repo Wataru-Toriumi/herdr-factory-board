@@ -137,8 +137,7 @@ func ChangeSettingsInWindow(s store.Store, seen schedule.Rule, timing, prompt, a
 
 func SetPaused(s store.Store, id int, paused bool) error {
 	return editSchedule(s, id, func(b *board.State, i int) error {
-		b.Schedules[i].SetPaused(paused, time.Now())
-		return nil
+		return b.Schedules[i].SetPaused(paused, time.Now())
 	})
 }
 

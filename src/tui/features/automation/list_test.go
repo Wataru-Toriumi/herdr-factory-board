@@ -1,7 +1,9 @@
 package automation
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 )
@@ -39,5 +41,24 @@ func TestScheduleSelectionAfterSelectedRuleDisappears(t *testing.T) {
 	list.Render(nil, "", false, nil)
 	if r, ok := list.Selected(); ok {
 		t.Fatalf("空の一覧に選択が残っています: %+v", r)
+	}
+}
+
+func TestNextRunRefreshesWhenWindowClosesWithoutRuleChanges(t *testing.T) {
+	l := NewList(ListActions{})
+	now := time.Date(2026, 12, 4, 17, 59, 0, 0, time.Local)
+	rules := []schedule.Rule{
+		{ID: 1, Time: "08:00"},
+		{ID: 2, Time: "17:59", Window: schedule.Window{Days: "月火水木金", From: "09:00", Until: "18:00"}},
+	}
+	model := Build(rules, "", true, nil)
+	l.renderAt(model, now)
+	l.SetCurrentItem(1)
+	if _, label := l.GetItemText(1); !strings.Contains(label, "次回 2026-12-04 17:59") {
+		t.Fatalf("終了前の表示 = %s", label)
+	}
+	l.renderAt(model, now.Add(time.Minute))
+	if _, label := l.GetItemText(1); !strings.Contains(label, "次回 2026-12-07 17:59") || l.GetCurrentItem() != 1 {
+		t.Fatalf("終了後の表示 = %s, 選択行 = %d", label, l.GetCurrentItem())
 	}
 }

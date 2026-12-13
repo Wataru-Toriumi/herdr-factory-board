@@ -3,6 +3,7 @@ package automation
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 )
@@ -41,10 +42,13 @@ func Build(allRules []schedule.Rule, dir string, active bool, err error) ViewMod
 	return ViewModel{Rules: visibleRules, Title: fmt.Sprintf(" 定期実行 %d件 · %s ", len(visibleRules), state), allRules: allRules}
 }
 
-func RowLabels(r schedule.Rule) (string, string) {
+func RowLabels(r schedule.Rule, now time.Time) (string, string) {
 	frequency := r.Frequency()
+	subtitle := r.Dir
 	if r.Paused {
-		frequency = "一時停止中  " + frequency
+		frequency = r.NextLabel(now) + "  " + frequency
+	} else {
+		subtitle = r.NextLabel(now) + "  " + subtitle
 	}
-	return fmt.Sprintf("%s  %s", frequency, r.Prompt), fmt.Sprintf("#%d  %s", r.ID, r.Dir)
+	return fmt.Sprintf("%s  %s", frequency, r.Prompt), fmt.Sprintf("#%d  %s", r.ID, subtitle)
 }
