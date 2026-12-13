@@ -25,6 +25,7 @@ type Tab struct {
 	requests              chan string
 	busy                  bool
 	status, listHint      string
+	sync                  syncState
 }
 
 func NewTab(app *tview.Application, contextLabel, hint, notice *tview.TextView) *Tab {
@@ -58,7 +59,7 @@ func (u *Tab) Context() string {
 		pr := u.diff.pr
 		return fmt.Sprintf("%s#%d  %s", pr.Repository.NameWithOwner, pr.Number, pr.Title)
 	}
-	return tview.Escape(u.status)
+	return u.sync.label() + "  " + tview.Escape(u.status)
 }
 
 func (u *Tab) activePage() string {
