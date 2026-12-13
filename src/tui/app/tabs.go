@@ -56,6 +56,7 @@ func (u *boardUI) switchView() {
 	u.footer.SwitchToPage("keys")
 	tab := u.currentView()
 	u.pages.SwitchToPage(tab.page)
+	u.renderCurrentCards()
 	u.app.SetFocus(tab.body)
 	hint := tab.hint + "  Ctrl+G 既定の担当"
 	if u.tab == reviewTab {

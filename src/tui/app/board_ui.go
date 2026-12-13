@@ -45,6 +45,8 @@ type boardUI struct {
 	voiceHelper                   string
 	projects                      []string
 	board                         boardSnapshot
+	tasksDirty, historyDirty      bool
+	renderedDir                   string
 	panes                         []herdr.Pane
 	spaces                        []herdr.Workspace
 	sessionError                  string
