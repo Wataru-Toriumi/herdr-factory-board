@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -32,6 +33,7 @@ type Card struct {
 	Agent                       string `json:",omitempty"`
 	Attempt                     int
 	Pane, Result                string
+	StartedAt, FinishedAt       time.Time  `json:",omitzero"`
 	ScheduleID                  int        `json:",omitempty"`
 	Phase                       string     `json:",omitempty"`
 	Design                      string     `json:",omitempty"`
@@ -58,6 +60,7 @@ func (c *Card) Cancel() bool {
 	if !c.CanCancel() {
 		return false
 	}
+	c.finishTiming()
 	c.Status = Canceled
 	return true
 }
