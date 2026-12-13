@@ -11,7 +11,6 @@ import (
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
 )
@@ -118,13 +117,13 @@ func startPending(s store.Store, herdrBin string, id int, clock func() time.Time
 		if c.Status != board.Todo || scheduleID <= 0 {
 			return skip
 		}
-		i := schedule.IndexByID(b.Schedules, scheduleID)
-		if i < 0 {
+		rule, ok := b.ScheduleByID(scheduleID)
+		if !ok {
 			// 旧版で解除された予定の待機カードも、起動せずに中止として保存する。
 			c.Cancel()
 			return nil
 		}
-		if c.Source == "" || b.HasScheduleWorker(scheduleID) || !b.Schedules[i].Window.Allows(clock()) {
+		if c.Source == "" || b.HasScheduleWorker(scheduleID) || !rule.Window.Allows(clock()) {
 			return skip
 		}
 		locked, err := worker.ScheduleLocked(s, scheduleID)
