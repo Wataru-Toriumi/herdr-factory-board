@@ -82,40 +82,6 @@ func TestBrokenArchivePreservesBoard(t *testing.T) {
 	}
 }
 
-func BenchmarkReadHistory(b *testing.B) {
-	for _, name := range []string{"before", "after"} {
-		b.Run(name, func(b *testing.B) {
-			s := historyStore(b, 35040)
-			if name == "after" {
-				if _, err := s.ArchiveRuns(); err != nil {
-					b.Fatal(err)
-				}
-			}
-			b.ReportAllocs()
-			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
-				if _, err := s.Read(); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-	}
-}
-
-func BenchmarkArchivedCardResult(b *testing.B) {
-	s := historyStore(b, 35040)
-	if _, err := s.ArchiveRuns(); err != nil {
-		b.Fatal(err)
-	}
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		if _, err := s.CardResult(2); err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
 func TestMigrateArchiveAndReadOneBlock(t *testing.T) {
 	s := Store{Dir: t.TempDir()}
 	path := filepath.Join(s.Dir, "archive.json")
