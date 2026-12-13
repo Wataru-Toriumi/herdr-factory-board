@@ -11,6 +11,7 @@ import (
 
 // 読み込みと端末への描画を除き、別々に読み込んだ状態を画面へ反映する処理を比較する。
 func BenchmarkApplyRefresh(b *testing.B) {
+	const manualCardInterval = 100
 	for _, tc := range []struct {
 		name   string
 		count  int
@@ -26,7 +27,7 @@ func BenchmarkApplyRefresh(b *testing.B) {
 				cards := make([]board.Card, tc.count)
 				for j := range cards {
 					cards[j] = board.Card{ID: j + 1, Prompt: "実行内容", Dir: "/project", Status: board.Todo}
-					if j%100 != 0 {
+					if j%manualCardInterval != 0 {
 						cards[j].ScheduleID = 1
 						cards[j].Status = board.Done
 						cards[j].Result = strings.Clone(tc.result)
@@ -44,7 +45,8 @@ func BenchmarkApplyRefresh(b *testing.B) {
 				}
 			}
 			b.Run("unchanged", refresh)
-			states[1].state.Cards[tc.count-100].Prompt = "変更後"
+			lastManual := tc.count - manualCardInterval
+			states[1].state.Cards[lastManual].Prompt = "変更後"
 			b.Run("oneChanged", refresh)
 		})
 	}

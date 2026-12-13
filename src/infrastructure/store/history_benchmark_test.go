@@ -8,7 +8,12 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 )
 
-// 予定を交互に割り当てる。予定 #1 の最初の結果はカード #3。
+// 予定を2件登録してから交互に実行するため、最初の結果はカード #3。
+const (
+	benchmarkScheduleID = 1
+	firstRunCardID      = 3
+)
+
 func benchmarkHistories(b *testing.B, measure func(*testing.B, Store)) {
 	for _, tc := range []struct {
 		name   string
@@ -26,7 +31,7 @@ func benchmarkHistories(b *testing.B, measure func(*testing.B, Store)) {
 				state.AddSchedule(schedule.Rule{Time: "12:00", Dir: "/api"})
 				for i := 0; i < tc.runs; i++ {
 					c := state.NewCard("確認", "/api", "")
-					c.ScheduleID, c.Status, c.Result = 1+i%2, board.Done, tc.result
+					c.ScheduleID, c.Status, c.Result = benchmarkScheduleID+i%2, board.Done, tc.result
 				}
 				return nil
 			}); err != nil {
@@ -65,7 +70,7 @@ func BenchmarkEditHistory(b *testing.B) {
 		b.ReportAllocs()
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			if err := s.EditCard(3, func(c *board.Card) error {
+			if err := s.EditCard(firstRunCardID, func(c *board.Card) error {
 				c.Prompt = [2]string{"点検", "確認"}[i%2]
 				return nil
 			}); err != nil {
@@ -81,7 +86,7 @@ func BenchmarkArchivedCardResult(b *testing.B) {
 		b.ReportAllocs()
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			if _, err := s.CardResult(3); err != nil {
+			if _, err := s.CardResult(firstRunCardID); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -94,7 +99,7 @@ func BenchmarkArchivedRuns(b *testing.B) {
 		b.ReportAllocs()
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			if _, err := s.ArchivedRuns(1); err != nil {
+			if _, err := s.ArchivedRuns(benchmarkScheduleID); err != nil {
 				b.Fatal(err)
 			}
 		}
