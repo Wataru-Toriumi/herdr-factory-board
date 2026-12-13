@@ -10,7 +10,7 @@ import (
 	"github.com/rivo/tview"
 )
 
-const ListHint = "v 詳細  / 検索  w 承認待ち  n 追加  p プロジェクト  ? ヘルプ  Tab 切替  ←→ 列  ↑↓ 選択  Enter 操作  q 閉じる"
+const ListHint = "v 詳細  / 検索  w 承認待ち  W Worktree  n 追加  p プロジェクト  ? ヘルプ  Tab 切替  ←→ 列  ↑↓ 選択  Enter 操作  q 閉じる"
 
 type View struct {
 	*tview.Flex

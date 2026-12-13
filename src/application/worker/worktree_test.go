@@ -115,3 +115,96 @@ func TestWorktreesPerTask(t *testing.T) {
 		t.Fatal("ブランチの変更を検出できません")
 	}
 }
+
+func TestManageWorktree(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	project := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = project
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s %v", args, out, err)
+		}
+	}
+	git("init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(project, ".gitignore"), []byte("local\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", ".")
+	git("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-m", "init")
+	base, err := worktree.Head(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen board.Card
+	if err := s.Edit(func(b *board.State) error { seen = *b.NewCard("確認", project, ""); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := CreateWorktree(s, seen, "topic", base); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EditCard(seen.ID, func(c *board.Card) error {
+		c.Status = board.Done
+		seen = *c
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	root := seen.Worktree.Root
+	for _, name := range []string{"worker-1.lock", "chat-1.lock"} {
+		l, err := s.Lock(name, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = ManageWorktree(s, seen, false)
+		l.Close()
+		if err == nil {
+			t.Fatalf("%s 保持中に削除できました", name)
+		}
+	}
+	for _, name := range []string{"local", "untracked", ".gitignore"} {
+		path := filepath.Join(root, name)
+		if err := os.WriteFile(path, []byte("変更"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := ManageWorktree(s, seen, false); err == nil {
+			t.Fatalf("%s が残ったまま削除できました", name)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("-C", root, "restore", ".gitignore")
+	git("-C", root, "switch", "-c", "other")
+	if err := ManageWorktree(s, seen, false); err == nil {
+		t.Fatal("別ブランチを削除できました")
+	}
+	git("-C", root, "switch", "topic")
+	if err := ManageWorktree(s, seen, false); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := worktree.Inspect(seen); err != nil || !st.Missing {
+		t.Fatalf("削除後 = %+v, %v", st, err)
+	}
+	git("show-ref", "--verify", "refs/heads/topic")
+	if err := ManageWorktree(s, seen, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := worktree.Verify(seen); err != nil {
+		t.Fatal(err)
+	}
+	if err := ManageWorktree(s, seen, true); err == nil {
+		t.Fatal("既存の作業先を上書きしました")
+	}
+	if err := s.EditCard(seen.ID, func(c *board.Card) error { c.Status = board.Running; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := ManageWorktree(s, seen, false); err == nil {
+		t.Fatal("古いカードで削除できました")
+	}
+	seen.Status = board.Running
+	if err := ManageWorktree(s, seen, false); err == nil {
+		t.Fatal("実行中に削除できました")
+	}
+}

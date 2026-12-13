@@ -29,7 +29,7 @@ type boardUI struct {
 	search                        *taskboard.Search
 	reviews                       *review.Tab
 	showHistory                   bool
-	creatingWorktree              bool
+	updatingWorktree              bool
 	agents                        *agentlist.List
 	schedules                     *automation.List
 	header, context, hint, notice *tview.TextView
@@ -135,7 +135,7 @@ func (u *boardUI) activePage() string {
 
 func (u *boardUI) showWorkDir() {
 	switch page, _ := u.pages.GetFrontPage(); page {
-	case "pending-reviews":
+	case "pending-reviews", "worktrees", "worktree-confirm":
 		u.context.SetText("プロジェクト: すべて")
 		return
 	case "detail":
