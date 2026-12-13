@@ -38,6 +38,9 @@ func TestLegacyBoardMigration(t *testing.T) {
 	if raw, err := os.ReadFile(path); err != nil || string(raw) != string(data) {
 		t.Fatal("保存前に元のデータが変わりました")
 	}
+	if _, err := os.Stat(filepath.Join(s.Dir, legacyBackup)); !os.IsNotExist(err) {
+		t.Fatalf("更新の中断時にバックアップを作成しました: %v", err)
+	}
 	done := make(chan error, 4)
 	for i := 0; i < cap(done); i++ {
 		go func() { done <- s.Edit(func(b *board.State) error { b.NewCard("新規", "/api", ""); return nil }) }()
@@ -71,6 +74,9 @@ func TestRejectUnsupportedBoard(t *testing.T) {
 		}
 		if data, err := os.ReadFile(path); err != nil || string(data) != raw {
 			t.Fatal("元のデータが変わりました")
+		}
+		if _, err := os.Stat(filepath.Join(s.Dir, legacyBackup)); !os.IsNotExist(err) {
+			t.Fatalf("非対応の保存形式をバックアップしました: %v", err)
 		}
 	}
 }
