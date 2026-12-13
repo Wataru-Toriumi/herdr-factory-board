@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
@@ -18,8 +20,14 @@ func runCodex(ctx context.Context, req Request, lock *os.File, stateDir string) 
 		return board.Failed, err.Error()
 	}
 	runErr := runCodexCLI(ctx, req, lock, resultPath)
-	msg, _ := os.ReadFile(resultPath)
-	return req.outcome(ctx, string(msg), runErr)
+	msg, readErr := os.ReadFile(resultPath)
+	switch {
+	case errors.Is(readErr, os.ErrNotExist):
+		readErr = errors.New("Codex の結果ファイルが見つかりません")
+	case readErr != nil:
+		readErr = fmt.Errorf("Codex の結果ファイルを読み取れません: %w", readErr)
+	}
+	return req.outcome(ctx, string(msg), errors.Join(runErr, readErr))
 }
 
 func runCodexCLI(ctx context.Context, req Request, lock *os.File, resultPath string) error {

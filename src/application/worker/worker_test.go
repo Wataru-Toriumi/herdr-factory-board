@@ -72,9 +72,14 @@ func TestRecoverInterruptedCard(t *testing.T) {
 }
 
 func TestWorkerRecordsCodexOutcome(t *testing.T) {
+	const missing = "Codex の結果ファイルが見つかりません"
 	for _, tc := range []struct {
 		name, script, status, result string
 	}{
+		{"final message", `echo 完了 > "$3"`, board.Done, "完了"},
+		{"missing result", `rm "$3"; exit 0`, board.Failed, missing},
+		{"failure with missing result", `rm "$3"; exit 7`, board.Failed, "exit status 7\n" + missing},
+		{"interrupted with missing result", `rm "$3"; exit 130`, board.Canceled, ""},
 		{"no final message", "exit 0", board.Done, "終了コード 0（最終メッセージなし）"},
 		{"interrupted", "exit 130", board.Canceled, ""},
 		{"SIGINT with final message", "echo ' partial result ' > \"$3\"\nkill -INT $$", board.Canceled, "partial result"},
