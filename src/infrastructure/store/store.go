@@ -67,6 +67,10 @@ func (s Store) Edit(change func(*board.State) error) error {
 	if err := change(&b); err != nil {
 		return err
 	}
+	return s.save(b)
+}
+
+func (s Store) save(b board.State) error {
 	f, err := os.CreateTemp(s.Dir, ".board-*")
 	if err != nil {
 		return err
