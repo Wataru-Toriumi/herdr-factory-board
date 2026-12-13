@@ -42,6 +42,7 @@ type Card struct {
 	PreviousResult              string     `json:",omitempty"`
 	AttemptChatTurns            int        `json:",omitempty"`
 	Chat                        []ChatTurn `json:",omitempty"`
+	Worktree                    *Worktree  `json:",omitempty"`
 	ReopenCount                 int        `json:",omitempty"`
 }
 

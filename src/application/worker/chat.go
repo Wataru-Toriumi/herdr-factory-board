@@ -12,6 +12,7 @@ import (
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/worktree"
 )
 
 // 質問を先に保存し、同じチケットの排他ロックを応答プロセスに引き継ぐ。
@@ -19,6 +20,9 @@ func SendChat(s store.Store, seen board.Card, question string) error {
 	question = strings.TrimSpace(question)
 	if question == "" {
 		return errors.New("メッセージを入力してください")
+	}
+	if err := worktree.Verify(seen); err != nil {
+		return err
 	}
 	lock, err := s.Lock(fmt.Sprintf("chat-%d.lock", seen.ID), true)
 	if errors.Is(err, syscall.EWOULDBLOCK) {

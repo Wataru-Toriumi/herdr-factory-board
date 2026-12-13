@@ -15,6 +15,7 @@ func (u *boardUI) help() {
 	fmt.Fprintln(&text, "手動タスクの詳細では e で未着手の本文を編集、y でカードを複製します。")
 	fmt.Fprintln(&text, "カードの詳細で x を押すと、そのタスクをキャンセルします。定期実行の次回以降の予定は継続します。")
 	fmt.Fprintln(&text, "失敗したカードの詳細で r を押すと、同じ担当・作業先で再試行します。")
+	fmt.Fprintln(&text, "未着手の手動タスクの詳細で b を押すと、専用の Git Worktree とブランチを作成できます。")
 	fmt.Fprintln(&text, "手動タスクの詳細で c を押すと担当に相談できます。Ctrl+S で送信。設計・実装のレビューでは f で会話を作業に反映します。")
 	fmt.Fprintln(&text, "手動タスクの詳細で d から設計。設計案を確認し、a で承認・実装、r でコメントして再設計。実装後はレビュー中のカードで結果を確認し、a で完了。")
 	fmt.Fprintln(&text, review.Help)

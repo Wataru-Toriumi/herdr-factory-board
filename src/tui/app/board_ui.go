@@ -29,6 +29,7 @@ type boardUI struct {
 	search                        *taskboard.Search
 	reviews                       *review.Tab
 	showHistory                   bool
+	creatingWorktree              bool
 	agents                        *agentlist.List
 	schedules                     *automation.List
 	header, context, hint, notice *tview.TextView
