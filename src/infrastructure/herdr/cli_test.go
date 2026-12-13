@@ -12,12 +12,16 @@ import (
 	"time"
 )
 
-func TestListResponses(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "herdr")
-	script := "#!/bin/sh\nprintf '%s' \"$LIST_OUTPUT\"\nexit \"$LIST_EXIT\"\n"
-	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+func writeTestCLI(t *testing.T, bin, body string) {
+	t.Helper()
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestListResponses(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "herdr")
+	writeTestCLI(t, bin, "printf '%s' \"$LIST_OUTPUT\"\nexit \"$LIST_EXIT\"")
 	t.Setenv("LIST_EXIT", "0")
 	t.Setenv("LIST_OUTPUT", `{"result":{"panes":[],"workspaces":[]}}`)
 	panes, err := ListPanes(bin)
@@ -63,14 +67,8 @@ func TestPaneCommands(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			bin := filepath.Join(t.TempDir(), "herdr")
-			writeCLI := func(body string) {
-				t.Helper()
-				if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+body+"\n"), 0700); err != nil {
-					t.Fatal(err)
-				}
-			}
 			// シェルの終了後も子プロセスが出力パイプを保持する。
-			writeCLI("sleep 5; exit 0")
+			writeTestCLI(t, bin, "sleep 5; exit 0")
 			start := time.Now()
 			err := tc.run(bin)
 			if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), tc.name) || !strings.Contains(err.Error(), "タイムアウト") {
@@ -79,11 +77,11 @@ func TestPaneCommands(t *testing.T) {
 			if elapsed := time.Since(start); elapsed >= 4*time.Second {
 				t.Fatalf("CLI の応答待ちが長すぎます: %v", elapsed)
 			}
-			writeCLI("sleep 0.05; exit 0")
+			writeTestCLI(t, bin, "sleep 0.05; exit 0")
 			if err := tc.run(bin); err != nil {
 				t.Fatalf("再試行: %v", err)
 			}
-			writeCLI("echo 'Herdr error' >&2; exit 7")
+			writeTestCLI(t, bin, "echo 'Herdr error' >&2; exit 7")
 			var exit *exec.ExitError
 			if err := tc.run(bin); !errors.As(err, &exit) || exit.ExitCode() != 7 || !strings.Contains(err.Error(), "Herdr error") {
 				t.Fatalf("CLI の異常終了 = %v", err)
