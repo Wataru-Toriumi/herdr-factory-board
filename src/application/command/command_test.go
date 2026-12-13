@@ -80,3 +80,28 @@ func TestDefaultAgentForCommandsAndLegacySchedule(t *testing.T) {
 	}
 	t.Fatal("既存の予定からCodexのカードが生成されませんでした")
 }
+
+func TestProjectAgentForCommands(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	if err := s.Edit(func(b *board.State) error { b.ProjectAgents = map[string]string{s.Dir: board.Claude}; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"add 確認", "daily 12:34 確認", "every 15m 確認"} {
+		for _, agent := range []string{"", board.Codex} {
+			cmd := Parse(line)
+			cmd.Agent = agent
+			if _, err := cmd.Run(s, "true", s.Dir); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	b, err := s.Read()
+	if err != nil || len(b.Cards) != 2 || len(b.Schedules) != 4 {
+		t.Fatalf("登録: %+v %v", b, err)
+	}
+	for i, want := range []string{board.Claude, board.Codex} {
+		if b.Cards[i].Agent != want || b.Schedules[i].Agent != want || b.Schedules[i+2].Agent != want {
+			t.Fatalf("担当: %+v", b)
+		}
+	}
+}

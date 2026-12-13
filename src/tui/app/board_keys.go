@@ -8,6 +8,10 @@ func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 	case "task-search":
 		return u.search.HandleKey(event)
 	case "tasks":
+		if key == tcell.KeyRune && event.Rune() == 'G' {
+			u.pickProject(u.workDir, false, u.pickDefaultAgent)
+			return nil
+		}
 		if key == tcell.KeyRune && event.Rune() == '/' {
 			u.openTaskSearch()
 			return nil
@@ -87,7 +91,7 @@ func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 	}
 	switch key {
 	case tcell.KeyCtrlG:
-		u.pickDefaultAgent()
+		u.pickDefaultAgent("")
 	case tcell.KeyTab, tcell.KeyBacktab:
 		step := 1
 		if key == tcell.KeyBacktab {

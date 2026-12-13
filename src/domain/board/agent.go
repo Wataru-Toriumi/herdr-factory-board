@@ -15,10 +15,13 @@ func (b State) EffectiveDefaultAgent() string {
 	return Codex
 }
 
-// 新規登録時だけボードの既定値を使い、フォームで選んだ担当を優先する。
-func (b State) AgentForNewItem(selected string) string {
+// 新規登録時は、個別の選択、作業先、ワークスペースの順に担当を決める。
+func (b State) AgentForNewItem(dir, selected string) string {
 	if selected != "" {
 		return selected
+	}
+	if agent := b.ProjectAgents[dir]; dir != "" && (agent == Codex || agent == Claude) {
+		return agent
 	}
 	return b.EffectiveDefaultAgent()
 }

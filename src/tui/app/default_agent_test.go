@@ -60,3 +60,46 @@ func TestWorkspaceDefaultAgent(t *testing.T) {
 		t.Fatalf("既定の担当と登録後の担当: %+v", b)
 	}
 }
+
+func TestProjectDefaultAgent(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	const first, second = "/a/app", "/b/app"
+	if err := s.Edit(func(b *board.State) error { b.Projects = []string{first, second}; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	u := newBoardUI(s, "true")
+	u.refresh()
+	press := func(key tcell.Key) {
+		e := u.key(tcell.NewEventKey(key, 0, 0))
+		if e != nil {
+			u.app.GetFocus().InputHandler()(e, func(p tview.Primitive) { u.app.SetFocus(p) })
+		}
+	}
+	choose := func(key tcell.Key) {
+		u.key(tcell.NewEventKey(tcell.KeyRune, 'G', 0))
+		press(tcell.KeyEnter)
+		press(key)
+		press(tcell.KeyEnter)
+	}
+	choose(tcell.KeyLeft)
+	if u.board.state.AgentForNewItem(first, "") != board.Claude || u.board.state.AgentForNewItem(second, "") != board.Codex {
+		t.Fatal("同名の作業先を区別できません")
+	}
+	u.workDir = second
+	u.newTaskForm()
+	press(tcell.KeyCtrlP)
+	press(tcell.KeyUp)
+	press(tcell.KeyEnter)
+	taskPromptField(u).SetText("作業先を変更", true)
+	press(tcell.KeyCtrlS)
+	u.workDir = first
+	u.newScheduleForm(schedule.Every)
+	scheduleTimeField(u).SetText("15m")
+	schedulePromptField(u).SetText("実行", true)
+	press(tcell.KeyCtrlS)
+	choose(tcell.KeyRight)
+	b, err := s.Read()
+	if err != nil || len(b.ProjectAgents) != 0 || len(b.Cards) != 1 || len(b.Schedules) != 1 || b.Cards[0].Agent != board.Claude || b.Schedules[0].Agent != board.Claude || b.AgentForNewItem(first, "") != board.Codex {
+		t.Fatalf("設定解除後: %+v %v", b, err)
+	}
+}

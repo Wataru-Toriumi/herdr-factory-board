@@ -10,12 +10,13 @@ import (
 )
 
 type State struct {
-	DefaultAgent string `json:",omitempty"`
-	NextID       int
-	Dir          string
-	Cards        []Card
-	Schedules    []schedule.Rule
-	Projects     []string `json:",omitempty"`
+	ProjectAgents map[string]string `json:",omitempty"`
+	DefaultAgent  string            `json:",omitempty"`
+	NextID        int
+	Dir           string
+	Cards         []Card
+	Schedules     []schedule.Rule
+	Projects      []string `json:",omitempty"`
 }
 
 func (b *State) allocateID() int {
