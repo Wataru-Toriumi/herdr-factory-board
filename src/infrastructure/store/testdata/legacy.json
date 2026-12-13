@@ -1,0 +1,12 @@
+{
+  "NextID": 15,
+  "DefaultAgent": "claude",
+  "Dir": "/api",
+  "Projects": ["/api", "/web"],
+  "Cards": [
+    {"ID": 5, "Dir": "/api", "Status": "Done", "Prompt": "実装", "Chat": [{"Question": "進捗", "Reply": "完了"}]},
+    {"ID": 9, "Dir": "/web", "Status": "Done", "Source": "定期 #7 2026-06-01", "Result": "正常"},
+    {"ID": 11, "Source": "定期 #7", "ScheduleID": 10, "Agent": "claude"}
+  ],
+  "Schedules": [{"ID": 7, "Dir": "/web", "Time": "09:00", "Prompt": "確認", "Agent": "codex"}]
+}

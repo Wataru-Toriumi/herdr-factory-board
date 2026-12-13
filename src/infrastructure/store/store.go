@@ -25,16 +25,44 @@ func ForWorkspace() (Store, error) {
 	return Store{Dir: dir}, os.MkdirAll(dir, 0700)
 }
 
+const schemaVersion = 1
+
+type boardFile struct {
+	SchemaVersion int
+	board.State
+}
+
 func (s Store) Read() (board.State, error) {
-	var b board.State
 	data, err := os.ReadFile(filepath.Join(s.Dir, "board.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return b, nil
+		return board.State{}, nil
 	}
-	if err == nil {
-		err = json.Unmarshal(data, &b)
+	if err != nil {
+		return board.State{}, err
 	}
-	return b, err
+	var file *boardFile
+	err = json.Unmarshal(data, &file)
+	if file != nil && (file.SchemaVersion < 0 || file.SchemaVersion > schemaVersion) {
+		return board.State{}, fmt.Errorf("board.json の保存形式 %d には対応していません。Factory Board を更新してから開き直してください", file.SchemaVersion)
+	}
+	if err != nil {
+		return board.State{}, err
+	}
+	if file == nil {
+		return board.State{}, errors.New("board.json にボードのデータがありません")
+	}
+	// 旧形式はメモリ上で移行し、ロック中の更新が成功したときだけ保存する。
+	if file.SchemaVersion == 0 {
+		for i := range file.Cards {
+			c := &file.Cards[i]
+			c.ScheduleID = c.SourceScheduleID()
+			file.NextID = max(file.NextID, c.ID, c.ScheduleID)
+		}
+		for _, rule := range file.Schedules {
+			file.NextID = max(file.NextID, rule.ID)
+		}
+	}
+	return file.State, nil
 }
 
 // board.json を rename で置き換えても同じ inode をロックできるよう、専用のロックファイルを使う。
@@ -76,7 +104,7 @@ func (s Store) save(b board.State) error {
 		return err
 	}
 	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(&b)
+	err = json.NewEncoder(f).Encode(boardFile{SchemaVersion: schemaVersion, State: b})
 	if err == nil {
 		err = f.Sync()
 	}
