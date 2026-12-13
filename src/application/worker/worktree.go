@@ -11,6 +11,11 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/worktree"
 )
 
+func worktreeRoot(s store.Store, id int, branch string) string {
+	key := sha256.Sum256([]byte(branch))
+	return filepath.Join(s.Dir, "worktrees", fmt.Sprintf("card-%d-%x", id, key[:6]))
+}
+
 func CreateWorktree(s store.Store, seen board.Card, branch, base string) error {
 	if !seen.CanConfigure() || seen.Worktree != nil {
 		return errors.New("専用の作業先がない未着手の手動タスクを選んでください")
@@ -29,8 +34,7 @@ func CreateWorktree(s store.Store, seen board.Card, branch, base string) error {
 		return errors.New("カードが更新されました。詳細を確認してください")
 	}
 	// Git の処理中はボード全体のロックを取らず、保存時にもう一度照合する。
-	key := sha256.Sum256([]byte(branch))
-	root := filepath.Join(s.Dir, "worktrees", fmt.Sprintf("card-%d-%x", seen.ID, key[:6]))
+	root := worktreeRoot(s, seen.ID, branch)
 	w, err := worktree.Create(seen.Dir, root, branch, base)
 	if err != nil {
 		return err
