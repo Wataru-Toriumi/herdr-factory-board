@@ -38,6 +38,22 @@ func ReviewThreads(ctx context.Context, pr PullRequest) ([]ReviewThread, error) 
 	if err := json.Unmarshal(out, &pages); err != nil {
 		return nil, err
 	}
+	threads := groupComments(pages)
+	if len(threads) > 0 {
+		states, err := threadStates(ctx, pr, target.Hostname())
+		if err != nil {
+			return threads, fmt.Errorf("解決状態の取得に失敗しました: %w", err)
+		}
+		for i := range threads {
+			if resolved, ok := states[strconv.FormatInt(threads[i].ID, 10)]; ok {
+				threads[i].Resolved = &resolved
+			}
+		}
+	}
+	return threads, nil
+}
+
+func groupComments(pages [][]ReviewComment) []ReviewThread {
 	var threads []ReviewThread
 	indices := make(map[int64]int)
 	for _, page := range pages {
@@ -59,18 +75,7 @@ func ReviewThreads(ctx context.Context, pr PullRequest) ([]ReviewThread, error) 
 			}
 		}
 	}
-	if len(threads) > 0 {
-		states, err := threadStates(ctx, pr, target.Hostname())
-		if err != nil {
-			return threads, fmt.Errorf("解決状態の取得に失敗しました: %w", err)
-		}
-		for i := range threads {
-			if resolved, ok := states[strconv.FormatInt(threads[i].ID, 10)]; ok {
-				threads[i].Resolved = &resolved
-			}
-		}
-	}
-	return threads, nil
+	return threads
 }
 
 func ReplyToReview(ctx context.Context, pr PullRequest, rootID int64, body string) error {
