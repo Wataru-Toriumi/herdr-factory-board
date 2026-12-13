@@ -23,20 +23,23 @@ func (u *boardUI) pickDefaultAgent() {
 		if index < 0 {
 			return
 		}
-		agent := agents[index]
-		err := u.store.Edit(func(b *board.State) error {
-			b.DefaultAgent = agent
-			return nil
-		})
-		if err != nil {
-			u.notice.SetText(err.Error())
-			return
-		}
-		u.refresh()
-		u.notice.SetText("既定の担当を " + board.AgentLabel(agent) + " に設定しました")
+		u.saveDefaultAgent(agents[index])
 	})
 	u.pages.AddPage("default-agent", dialog, true, true)
 	u.notice.SetText("")
 	u.hint.SetText("←→ 担当を選択   Enter 保存   Esc 取消")
 	u.app.SetFocus(dialog)
+}
+
+func (u *boardUI) saveDefaultAgent(agent string) {
+	err := u.store.Edit(func(b *board.State) error {
+		b.DefaultAgent = agent
+		return nil
+	})
+	if err != nil {
+		u.notice.SetText(err.Error())
+		return
+	}
+	u.refresh()
+	u.notice.SetText("既定の担当を " + board.AgentLabel(agent) + " に設定しました")
 }
