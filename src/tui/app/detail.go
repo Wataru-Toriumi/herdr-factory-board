@@ -28,6 +28,8 @@ func (u *boardUI) runDetailAction(action detail.Action) {
 	case detail.DuplicateTask:
 		c := u.detail.Card()
 		u.openTaskForm(c.Dir, c.Agent, c.Prompt)
+	case detail.RetryCard:
+		u.finishDetailAction(worker.Retry(u.store, u.herdr, *u.detail.Card()))
 	case detail.OpenChat:
 		u.openChat()
 	case detail.ApplyChat:

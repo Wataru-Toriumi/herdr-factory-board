@@ -21,6 +21,7 @@ const (
 	ApplyChat
 	EditTask
 	DuplicateTask
+	RetryCard
 )
 
 type Shortcut struct {
@@ -59,6 +60,9 @@ func cardShortcuts(c *board.Card) ShortcutList {
 		return nil
 	}
 	var shortcuts ShortcutList
+	if c.Status == board.Failed {
+		shortcuts = append(shortcuts, Shortcut{'r', "再試行", RetryCard})
+	}
 	if c.IsManual() {
 		shortcuts = append(shortcuts, Shortcut{'y', "複製", DuplicateTask})
 	}

@@ -27,6 +27,16 @@ func Start(s store.Store, herdrBin string, id int) error {
 	})
 }
 
+// Retry は詳細で確認した失敗だけを再試行する。
+func Retry(s store.Store, herdrBin string, seen board.Card) error {
+	return launchCard(s, herdrBin, seen.ID, func(c *board.Card) error {
+		if c.Status != board.Failed || !c.Equal(seen) {
+			return errors.New("カードが更新されました。最新の実行結果を確認してください")
+		}
+		return nil
+	})
+}
+
 func launchCard(s store.Store, herdrBin string, id int, prepare func(*board.Card) error) error {
 	var attempt int
 	err := s.Edit(func(b *board.State) error {
