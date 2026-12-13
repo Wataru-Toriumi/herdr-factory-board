@@ -7,6 +7,7 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/scheduler"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/automation"
+	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 )
 
@@ -88,7 +89,7 @@ func (u *boardUI) saveScheduleForm(r schedule.Rule, kind string, values automati
 	current, err := scheduler.ChangeSettingsInWindow(u.store, r, values.Timing, values.Prompt, values.Agent, window)
 	if err != nil {
 		if current != nil {
-			u.openScheduleForm(*current, current.TimingKind())
+			u.openScheduleConflict(r, *current, values)
 		}
 		u.notice.SetText(err.Error())
 		return
@@ -137,4 +138,36 @@ func (u *boardUI) closeScheduleEditor() {
 		return
 	}
 	u.switchView()
+}
+
+func (u *boardUI) openScheduleConflict(original, current schedule.Rule, draft automation.Settings) {
+	latest := automation.RuleSettings(current)
+	applied := draft.Reapply(automation.RuleSettings(original), latest)
+	view := tview.NewTextView().SetScrollable(true).SetWordWrap(true)
+	view.SetBorder(true).SetTitle(fmt.Sprintf(" 予定 #%d ・ 編集内容の競合 ", current.ID))
+	view.SetText(fmt.Sprintf("【最新の保存内容】\n%s\n\n【自分の下書き】\n%s\n\n【変更した項目を再適用した場合】\n%s", latest.Summary(), draft.Summary(), applied.Summary()))
+	view.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+		switch {
+		case event.Key() == tcell.KeyEscape:
+			u.pages.RemovePage("schedule-conflict")
+			u.pages.SwitchToPage("schedule-form")
+			u.hint.SetText(u.voiceHint(automation.FormHint))
+			u.notice.SetText("")
+			u.showWorkDir()
+			u.app.EnablePaste(true).SetFocus(u.scheduleForm)
+		case event.Key() == tcell.KeyRune && event.Rune() == 'r':
+			u.pages.RemovePage("schedule-conflict")
+			u.openScheduleDraft(current, current.TimingKind(), applied)
+			u.notice.SetText("変更した項目を再適用しました。内容を確認して Ctrl+S で保存してください")
+		case event.Key() == tcell.KeyRune && event.Rune() == 'd':
+			u.pages.RemovePage("schedule-conflict")
+			u.openScheduleForm(current, current.TimingKind())
+		default:
+			return event
+		}
+		return nil
+	})
+	u.pages.AddAndSwitchToPage("schedule-conflict", view, true)
+	u.hint.SetText("↑↓ 比較  r 変更を再適用  d 下書きを破棄  Esc 下書きに戻る")
+	u.app.EnablePaste(false).SetFocus(view)
 }

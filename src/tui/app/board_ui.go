@@ -153,7 +153,7 @@ func (u *boardUI) showWorkDir() {
 	case "task-form":
 		u.context.SetText(u.taskForm.Context())
 		return
-	case "schedule-form":
+	case "schedule-form", "schedule-conflict":
 		u.context.SetText(u.scheduleForm.Context())
 		return
 	case "directory", "dictation":

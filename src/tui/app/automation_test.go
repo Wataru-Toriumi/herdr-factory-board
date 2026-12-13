@@ -97,8 +97,12 @@ func TestEditSchedulePromptFromDetail(t *testing.T) {
 	}
 	schedulePromptField(u).SetText("競合する変更", true)
 	press(tcell.KeyCtrlS)
-	if u.activePage() != "schedule-form" || schedulePromptField(u).GetText() != "別ペインの内容" || !strings.Contains(u.notice.GetText(false), "別のペイン") {
-		t.Fatal("競合した編集が最新の内容に戻りませんでした")
+	if u.activePage() != "schedule-conflict" || !strings.Contains(u.notice.GetText(false), "別のペイン") {
+		t.Fatal("競合した編集を比較できません")
+	}
+	u.app.GetFocus().InputHandler()(tcell.NewEventKey(tcell.KeyRune, 'd', 0), nil)
+	if u.activePage() != "schedule-form" || schedulePromptField(u).GetText() != "別ペインの内容" {
+		t.Fatal("下書きの破棄後に最新の内容に戻りませんでした")
 	}
 	schedulePromptField(u).SetText("  新しい内容\n\n  追加の手順  ", true)
 	press(tcell.KeyCtrlS)
@@ -626,5 +630,66 @@ func TestRunScheduleNowFromDetail(t *testing.T) {
 	}
 	if !b.Schedules[0].Paused || !b.Schedules[0].Interval.NextRun.Equal(next) {
 		t.Fatal("予定が変更されました")
+	}
+}
+
+func TestScheduleDraftSurvivesRepeatedConflicts(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	if err := s.Edit(func(b *board.State) error {
+		b.AddSchedule(schedule.Rule{Prompt: "元", Dir: s.Dir, Agent: board.Codex, Time: "09:00"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	u := newBoardUI(s, "true")
+	u.refresh()
+	u.key(tcell.NewEventKey(tcell.KeyBacktab, 0, 0))
+	u.key(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+	u.key(tcell.NewEventKey(tcell.KeyRune, 'e', 0))
+	const draft = "下書き\n\n  手順"
+	schedulePromptField(u).SetText(draft, true)
+	scheduleTimeField(u).SetText("10:30")
+	u.key(tcell.NewEventKey(tcell.KeyCtrlG, 0, 0))
+	field := func(label string) *tview.InputField {
+		return u.scheduleForm.GetFormItemByLabel(label).(*tview.InputField)
+	}
+	field("実行曜日").SetText("平日")
+	field("開始時刻").SetText("09:00")
+	field("終了時刻").SetText("18:00")
+	save := func() { u.key(tcell.NewEventKey(tcell.KeyCtrlS, 0, 0)) }
+	conflict := func(prompt string) {
+		t.Helper()
+		if err := s.Edit(func(b *board.State) error { b.Schedules[0].Prompt = prompt; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		save()
+		view, ok := u.app.GetFocus().(*tview.TextView)
+		if !ok || u.activePage() != "schedule-conflict" || !strings.Contains(view.GetText(false), draft) || !strings.Contains(view.GetText(false), prompt) {
+			t.Fatal("保存内容と下書きを比較できません")
+		}
+	}
+	conflict("別の内容")
+	u.app.GetFocus().InputHandler()(tcell.NewEventKey(tcell.KeyEscape, 0, 0), nil)
+	if schedulePromptField(u).GetText() != draft {
+		t.Fatal("取消で下書きが消えました")
+	}
+	save()
+	reapply := func() {
+		u.app.GetFocus().InputHandler()(tcell.NewEventKey(tcell.KeyRune, 'r', 0), nil)
+		if u.activePage() != "schedule-form" || schedulePromptField(u).GetText() != draft || scheduleTimeField(u).GetText() != "10:30" || field("実行曜日").GetText() != "平日" || field("開始時刻").GetText() != "09:00" || field("終了時刻").GetText() != "18:00" {
+			t.Fatal("再適用後の下書きが異なります")
+		}
+	}
+	reapply()
+	conflict("さらに更新")
+	reapply()
+	b, err := s.Read()
+	if err != nil || b.Schedules[0].Prompt != "さらに更新" {
+		t.Fatal("再適用だけで保存されました")
+	}
+	save()
+	b, err = s.Read()
+	if err != nil || b.Schedules[0].Prompt != draft || b.Schedules[0].Agent != board.Claude || b.Schedules[0].Time != "10:30" {
+		t.Fatalf("再保存後の設定 = %+v, %v", b.Schedules, err)
 	}
 }
