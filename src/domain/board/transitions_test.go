@@ -15,15 +15,29 @@ func runAttempt(t *testing.T, c *Card, outcome, result string) {
 	c.FinishAttempt(attempt, c.Phase, outcome, result)
 }
 
+func requestRevision(t *testing.T, c *Card, phase string) {
+	t.Helper()
+	runAttempt(t, c, Done, "初版")
+	if err := c.PreparePhase(phase, "  修正点  "); err != nil {
+		t.Fatal(err)
+	}
+	if phase == DesignPhase && (c.Design != "初版" || c.Feedback != "修正点") {
+		t.Fatalf("設計差し戻し: %+v", *c)
+	}
+	if phase == ImplementationPhase && (c.PreviousResult != "初版" || c.ImplementationFeedback != "修正点") {
+		t.Fatalf("実装差し戻し: %+v", *c)
+	}
+}
+
 func TestManualReviewTransitions(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
 		revise, fail bool
 	}{
-		{"初回で承認", false, false},
-		{"両フェーズで差し戻し", true, false},
-		{"両フェーズで失敗後に再試行", false, true},
-		{"差し戻し後に失敗して再試行", true, true},
+		{name: "初回で承認"},
+		{name: "両フェーズで差し戻し", revise: true},
+		{name: "両フェーズで失敗後に再試行", fail: true},
+		{name: "差し戻し後に失敗して再試行", revise: true, fail: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := Card{Status: Todo}
@@ -35,16 +49,7 @@ func TestManualReviewTransitions(t *testing.T) {
 					t.Fatalf("フェーズ = %q, 期待値 = %q", c.Phase, phase)
 				}
 				if tc.revise {
-					runAttempt(t, &c, Done, "初版")
-					if err := c.PreparePhase(phase, "  修正点  "); err != nil {
-						t.Fatal(err)
-					}
-					if phase == DesignPhase && (c.Design != "初版" || c.Feedback != "修正点") {
-						t.Fatalf("設計差し戻し: %+v", c)
-					}
-					if phase == ImplementationPhase && (c.PreviousResult != "初版" || c.ImplementationFeedback != "修正点") {
-						t.Fatalf("実装差し戻し: %+v", c)
-					}
+					requestRevision(t, &c, phase)
 				}
 				if tc.fail {
 					runAttempt(t, &c, Failed, "中断")
