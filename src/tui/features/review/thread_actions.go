@@ -8,7 +8,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-const threadHint = "↑↓ スレッド選択  PgUp/PgDn 本文  r 返信  Ctrl+R 更新  Esc 差分へ"
+const threadHint = "f 未解決/全件  ↑↓ スレッド選択  PgUp/PgDn 本文  r 返信  Ctrl+R 更新  Esc 差分へ"
 const replyHint = "Enter 改行  PgUp/PgDn 本文  Ctrl+S GitHub に返信  Esc 取消"
 
 type threadSession struct {
@@ -47,6 +47,12 @@ func (u *Tab) loadThreads(status string) {
 			}
 			t.loading = false
 			if err != nil {
+				if len(threads) > 0 {
+					t.unresolvedOnly = false
+					t.Load(threads, t.SelectedID())
+					u.notice.SetText(status + err.Error())
+					return
+				}
 				message := "取得に失敗しました: " + err.Error()
 				if t.List.GetItemCount() == 0 {
 					t.Body.SetText(message)
@@ -93,6 +99,11 @@ func (u *Tab) threadsKey(event *tcell.EventKey) *tcell.EventKey {
 	case key == tcell.KeyCtrlR:
 		if !t.loading {
 			u.loadThreads("")
+		}
+	case key == tcell.KeyRune && event.Rune() == 'f':
+		if !t.loading {
+			t.unresolvedOnly = !t.unresolvedOnly
+			t.Load(t.all, t.SelectedID())
 		}
 	case key == tcell.KeyRune && event.Rune() == 'r':
 		if t.loading || t.SelectedID() == 0 {

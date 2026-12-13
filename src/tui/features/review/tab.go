@@ -78,6 +78,8 @@ func (u *Tab) Capture(event *tcell.EventKey) (*tcell.EventKey, bool) {
 		return event, true
 	case "reviews":
 		return u.listKey(event)
+	case "review-confirm":
+		return u.confirmKey(event), true
 	case "review-diff":
 		return u.diffKey(event), true
 	case "review-threads":

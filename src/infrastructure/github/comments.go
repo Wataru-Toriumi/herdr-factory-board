@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 )
 
 type Revision struct {
@@ -36,6 +37,17 @@ type DiffLine struct {
 }
 
 func PostReviewComment(ctx context.Context, pr PullRequest, seen Revision, line DiffLine, body string) error {
+	if err := checkRevision(ctx, pr, seen); err != nil {
+		return err
+	}
+	return pr.post(ctx, pr.commentsEndpoint(), struct {
+		DiffLine
+		Commit string `json:"commit_id"`
+		Body   string `json:"body"`
+	}{line, seen.HeadRefOid, body})
+}
+
+func checkRevision(ctx context.Context, pr PullRequest, seen Revision) error {
 	current, err := PullRequestRevision(ctx, pr)
 	if err != nil {
 		return err
@@ -43,18 +55,35 @@ func PostReviewComment(ctx context.Context, pr PullRequest, seen Revision, line 
 	if current != seen {
 		return errors.New("PR が更新されています。最新の差分を開き直してください")
 	}
-	return pr.postComment(ctx, "", struct {
-		DiffLine
-		Commit string `json:"commit_id"`
-		Body   string `json:"body"`
-	}{line, seen.HeadRefOid, body})
+	return nil
+}
+
+type ReviewEvent string
+
+const (
+	Approve        ReviewEvent = "APPROVE"
+	RequestChanges ReviewEvent = "REQUEST_CHANGES"
+)
+
+func SubmitReview(ctx context.Context, pr PullRequest, seen Revision, event ReviewEvent, body string) error {
+	if event != Approve && event != RequestChanges {
+		return errors.New("レビュー種別が不正です")
+	}
+	if event == RequestChanges && strings.TrimSpace(body) == "" {
+		return errors.New("変更依頼の本文を入力してください")
+	}
+	if err := checkRevision(ctx, pr, seen); err != nil {
+		return err
+	}
+	endpoint := fmt.Sprintf("repos/%s/pulls/%d/reviews", pr.Repository.NameWithOwner, pr.Number)
+	return pr.post(ctx, endpoint, map[string]string{"commit_id": seen.HeadRefOid, "event": string(event), "body": body})
 }
 
 func (pr PullRequest) commentsEndpoint() string {
 	return fmt.Sprintf("repos/%s/pulls/%d/comments", pr.Repository.NameWithOwner, pr.Number)
 }
 
-func (pr PullRequest) postComment(ctx context.Context, suffix string, data any) error {
+func (pr PullRequest) post(ctx context.Context, endpoint string, data any) error {
 	target, err := url.Parse(pr.URL)
 	if err != nil {
 		return err
@@ -63,7 +92,6 @@ func (pr PullRequest) postComment(ctx context.Context, suffix string, data any) 
 	if err != nil {
 		return err
 	}
-	endpoint := pr.commentsEndpoint() + suffix
 	_, err = runWithInput(ctx, bytes.NewReader(payload), "api", "--hostname", target.Hostname(), "--method", "POST", endpoint, "--input", "-")
 	return err
 }
