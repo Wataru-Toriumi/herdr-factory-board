@@ -11,15 +11,15 @@ const (
 )
 
 func (c Card) CanStartDesign() bool {
-	return c.manual() && (c.Status == Todo || (c.Status == Failed && c.Phase == DesignPhase))
+	return c.IsManual() && (c.Status == Todo || (c.Status == Failed && c.Phase == DesignPhase))
 }
 
 func (c Card) CanReviewDesign() bool {
-	return c.manual() && c.Status == AwaitingDesignReview && c.Phase == DesignPhase && c.Design != ""
+	return c.IsManual() && c.Status == AwaitingDesignReview && c.Phase == DesignPhase && c.Design != ""
 }
 
 func (c Card) CanReviewResult() bool {
-	return c.manual() && c.Phase == ImplementationPhase && c.Status == AwaitingResultReview
+	return c.IsManual() && c.Phase == ImplementationPhase && c.Status == AwaitingResultReview
 }
 
 func (c *Card) ApproveResult() bool {

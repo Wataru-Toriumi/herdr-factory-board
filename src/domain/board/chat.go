@@ -14,7 +14,7 @@ type ChatTurn struct {
 
 func (t ChatTurn) Pending() bool { return t.Reply == "" && t.Error == "" }
 
-func (c Card) CanChat() bool { return c.manual() }
+func (c Card) CanChat() bool { return c.IsManual() }
 
 func (c Card) CanApplyChat() bool {
 	return (c.CanReviewDesign() || c.CanReviewResult()) && len(c.Chat) > 0 && c.Chat[len(c.Chat)-1].Reply != ""

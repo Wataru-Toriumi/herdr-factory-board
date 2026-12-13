@@ -56,11 +56,32 @@ func NewForm(project string, submit func(prompt, agent string, mode board.TaskSt
 	return f
 }
 
+func NewEditForm(card board.Card, submit func(string), cancel func()) *Form {
+	f := &Form{Form: tview.NewForm(), Project: card.Dir, cancel: cancel}
+	f.Prompt = tview.NewTextArea().SetLabel("作業内容").SetSize(6, 0).SetText(card.Prompt, true)
+	f.save = func() { submit(f.Prompt.GetText()) }
+	f.AddFormItem(f.Prompt).AddButton("保存", f.save).AddButton("取消", cancel)
+	f.SetBorder(true).SetTitle(" タスクの本文を編集 ")
+	return f
+}
+
+func (f *Form) Editing() bool { return f.agent == nil }
+
+func (f *Form) Hint() string {
+	if f.Editing() {
+		return "Enter 改行  Tab 項目移動  Ctrl+S 保存  Esc 取消"
+	}
+	return FormHint
+}
+
 func (f *Form) SelectAgent(agent string) {
 	f.agent.SetCurrentOption(max(0, slices.Index(board.Agents(), agent)))
 }
 
 func (f *Form) Context() string {
+	if f.Editing() {
+		return "作業先: " + f.Project
+	}
 	dir := f.Project
 	if dir == "" {
 		dir = "未選択"
@@ -73,15 +94,20 @@ func (f *Form) HandleKey(event *tcell.EventKey) *tcell.EventKey {
 		f.save()
 		return nil
 	}
-	if f.agent.IsOpen() || f.mode.IsOpen() {
+	if !f.Editing() && (f.agent.IsOpen() || f.mode.IsOpen()) {
 		return event
 	}
 	switch event.Key() {
 	case tcell.KeyEscape:
 		f.cancel()
 	case tcell.KeyCtrlP:
-		f.pickProject()
+		if !f.Editing() {
+			f.pickProject()
+		}
 	case tcell.KeyCtrlG:
+		if f.Editing() {
+			return nil
+		}
 		index, _ := f.agent.GetCurrentOption()
 		f.agent.SetCurrentOption((index + 1) % f.agent.GetOptionCount())
 	default:
