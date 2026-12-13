@@ -84,7 +84,10 @@ func TestTaskLaneTitlesAndSelectionColors(t *testing.T) {
 
 func TestRunHistoryColumnsAndActions(t *testing.T) {
 	var action string
-	v := NewView(RunHistory, func(command string) { action = command }, func(tview.Primitive) {})
+	var selected board.Card
+	v := NewView(RunHistory, func(name string, c board.Card) {
+		action, selected = name, c
+	}, func(tview.Primitive) {})
 	cards := []board.Card{
 		{ID: 1, Dir: "/api", Status: board.Done, Source: "定期 #7 2026-11-23 10:00"},
 		{ID: 2, Dir: "/api", Status: board.Done},
@@ -102,14 +105,14 @@ func TestRunHistoryColumnsAndActions(t *testing.T) {
 	}
 	enter := tcell.NewEventKey(tcell.KeyEnter, 0, 0)
 	v.HandleKey(enter)
-	if action != "result 5" {
-		t.Fatalf("起動待ちの実行を開く操作 = %q", action)
+	if action != "result" || !selected.Equal(cards[4]) {
+		t.Fatalf("起動待ちの実行を開く操作 = %q, %+v", action, selected)
 	}
 	cards[4].Status = board.Running
 	v.Render(cards, nil, "/api")
 	v.HandleKey(enter)
-	if action != "open 5" {
-		t.Fatalf("担当ペインを開く操作 = %q", action)
+	if action != "open" || !selected.Equal(cards[4]) {
+		t.Fatalf("担当ペインを開く操作 = %q, %+v", action, selected)
 	}
 	v.Resize(40)
 	cards[4].Status = board.Failed
@@ -118,8 +121,8 @@ func TestRunHistoryColumnsAndActions(t *testing.T) {
 		t.Fatal("コンパクト表示で終了した実行に追従できません")
 	}
 	v.HandleKey(enter)
-	if action != "result 5" {
-		t.Fatalf("失敗した実行を開く操作 = %q", action)
+	if action != "result" || !selected.Equal(cards[4]) {
+		t.Fatalf("失敗した実行を開く操作 = %q, %+v", action, selected)
 	}
 	v.HandleKey(tcell.NewEventKey(tcell.KeyRight, 0, 0))
 	if v.Lane() != Work {

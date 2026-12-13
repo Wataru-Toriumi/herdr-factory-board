@@ -8,11 +8,16 @@ import (
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/command"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/worker"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/agentlist"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/detail"
 )
+
+func (u *boardUI) executeCard(action string, card board.Card) {
+	u.execute(fmt.Sprintf("%s %d", action, card.ID))
+}
 
 func (u *boardUI) execute(line string) {
 	cmd := command.Parse(line)
