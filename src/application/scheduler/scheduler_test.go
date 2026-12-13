@@ -200,7 +200,8 @@ func TestChangeSettingsSavesFieldsTogether(t *testing.T) {
 	}
 }
 
-func TestPendingCardWaitsWhenWindowClosesBeforeLaunch(t *testing.T) {
+func pendingAtWindowClose(t *testing.T) (store.Store, time.Time, board.Card) {
+	t.Helper()
 	s := store.Store{Dir: t.TempDir()}
 	thu := time.Date(2026, 12, 3, 17, 59, 0, 0, time.Local)
 	if err := s.Edit(func(b *board.State) error {
@@ -217,12 +218,105 @@ func TestPendingCardWaitsWhenWindowClosesBeforeLaunch(t *testing.T) {
 	if err != nil || len(b.Cards) != 1 || b.Cards[0].Status != board.Todo {
 		t.Fatalf("終了時刻の履歴 = %+v, %v", b.Cards, err)
 	}
-	if err := RunDue(s, "true", thu.Add(16*time.Hour)); err != nil {
+	return s, thu.Add(time.Minute), b.Cards[0]
+}
+
+func TestPendingCardWaitsWhenWindowClosesBeforeLaunch(t *testing.T) {
+	s, closed, _ := pendingAtWindowClose(t)
+	if err := RunDue(s, "true", closed.Add(15*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	b, err = s.Read()
+	b, err := s.Read()
 	if err != nil || len(b.Cards) != 1 || b.Cards[0].Status != board.Starting {
 		t.Fatalf("翌日の起動 = %+v, %v", b.Cards, err)
+	}
+}
+
+func TestRemoveAtWindowCloseCancelsPendingCard(t *testing.T) {
+	s, closed, want := pendingAtWindowClose(t)
+	if err := Remove(s, want.ScheduleID); err != nil {
+		t.Fatal(err)
+	}
+	want.Status = board.Canceled
+	check := func() {
+		t.Helper()
+		b, err := s.Read()
+		if err != nil || len(b.Schedules) != 0 || len(b.Cards) != 1 || !b.Cards[0].Equal(want) {
+			t.Fatalf("解除後のボード = %+v, %v", b, err)
+		}
+	}
+	check()
+	for _, now := range []time.Time{closed, closed.Add(15 * time.Hour)} {
+		if err := RunDue(s, "false", now); err != nil {
+			t.Fatal(err)
+		}
+		check()
+	}
+}
+
+func TestRemoveOnlyCancelsPendingCardsOfSelectedSchedule(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	if err := s.Edit(func(b *board.State) error {
+		b.AddSchedule(schedule.Rule{Dir: s.Dir, Time: "09:00"})
+		b.AddSchedule(schedule.Rule{Dir: s.Dir, Time: "09:00"})
+		b.NewCard("待機中", s.Dir, "定期 #1").ScheduleID = 1
+		b.NewCard("旧形式", s.Dir, "定期 #1 2026-12-03 09:00")
+		for _, status := range []string{board.Starting, board.Running, board.Done, board.Failed, board.Canceled} {
+			c := b.NewCard("履歴", s.Dir, "定期 #1")
+			c.ScheduleID, c.Status = 1, status
+		}
+		b.NewCard("別の予定", s.Dir, "定期 #2").ScheduleID = 2
+		b.NewCard("手動", s.Dir, "")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want, err := s.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want.Cards[0].Status, want.Cards[1].Status = board.Canceled, board.Canceled
+	if err := Remove(s, 1); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Read()
+	if err != nil || len(got.Cards) != len(want.Cards) || len(got.Schedules) != 1 || got.Schedules[0] != want.Schedules[1] {
+		t.Fatalf("解除後のボード = %+v, %v", got, err)
+	}
+	for i, card := range got.Cards {
+		if !card.Equal(want.Cards[i]) {
+			t.Errorf("解除後のカード = %+v, 期待値 = %+v", card, want.Cards[i])
+		}
+	}
+}
+
+func TestRunDueCancelsSavedPendingCardsWithoutSchedule(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	if err := s.Edit(func(b *board.State) error {
+		b.NextID = 2
+		b.AddSchedule(schedule.Rule{Dir: s.Dir, Time: "12:00"})
+		b.NewCard("解除済み", s.Dir, "定期 #1").ScheduleID = 1
+		b.NewCard("旧形式", s.Dir, "定期 #2 2026-12-03 17:59")
+		b.NewCard("予定番号のみ", s.Dir, "").ScheduleID = 2
+		b.NewCard("別の予定", s.Dir, "").ScheduleID = 3
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	for i := 0; i < 2; i++ {
+		if err := RunDue(s, "false", now); err != nil {
+			t.Fatal(err)
+		}
+		b, err := s.Read()
+		if err != nil || len(b.Cards) != 4 || b.Cards[3].Status != board.Todo {
+			t.Fatalf("保存済みの履歴 = %+v, %v", b.Cards, err)
+		}
+		for _, c := range b.Cards[:3] {
+			if c.Status != board.Canceled || c.Attempt != 0 {
+				t.Errorf("解除済みの予定のカード = %+v", c)
+			}
+		}
 	}
 }
 
