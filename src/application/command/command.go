@@ -50,11 +50,7 @@ func (cmd Command) Run(s store.Store, herdr, dir string) (*board.Card, error) {
 		case "recover":
 			return nil, worker.Recover(s, id)
 		case "result":
-			b, err := s.Read()
-			if err != nil {
-				return nil, err
-			}
-			return b.FindCard(id)
+			return s.CardResult(id)
 		case "remove":
 			return nil, scheduler.Remove(s, id)
 		}

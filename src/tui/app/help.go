@@ -24,6 +24,7 @@ func (u *boardUI) help() {
 	fmt.Fprintln(&text, "コマンドはそのまま入力し、Enter で確定。Esc でキャンセル。")
 	fmt.Fprintln(&text, "dir 絶対パス / add 作業内容 / daily HH:MM 作業内容 / every 15m 作業内容")
 	fmt.Fprintln(&text, "start 番号 / open 番号 / result 番号 / recover 番号")
+	fmt.Fprintln(&text, "archive で予定ごとに直近100件を残して退避。history 予定番号 で退避済みの一覧、result カード番号 で結果を表示。")
 	fmt.Fprintln(&text, "scheduler / remove 定期番号")
 	fmt.Fprintln(&text, "自動化タブは h で予定と実行履歴を切り替えます。履歴は Enter で担当ペイン・結果を開き、v で詳細を確認できます。")
 	fmt.Fprintln(&text, "予定では n で毎日、i で間隔指定の登録フォームを開きます。t で時刻・間隔の変更、Enter で詳細、x で解除。")
