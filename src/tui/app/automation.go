@@ -49,8 +49,12 @@ func (u *boardUI) newScheduleForm(kind string) {
 }
 
 func (u *boardUI) openScheduleForm(r schedule.Rule, kind string) {
+	u.openScheduleDraft(r, kind, automation.RuleSettings(r))
+}
+
+func (u *boardUI) openScheduleDraft(r schedule.Rule, kind string, initial automation.Settings) {
 	closeForm := func() { u.closeScheduleForm(r.ID != 0) }
-	form := automation.NewForm(r, kind, func(values automation.Settings) {
+	form := automation.NewForm(r, kind, initial, func(values automation.Settings) {
 		u.saveScheduleForm(r, kind, values)
 	}, closeForm, u.showWorkDir)
 	u.scheduleForm = form
