@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -39,10 +40,12 @@ func CreateTask(s store.Store, herdrBin, dir, prompt, agent string, mode board.T
 	}); err != nil {
 		return 0, err
 	}
-	if attempt != 0 {
-		if err := LaunchAttempt(s, herdrBin, id, attempt); err != nil {
-			return id, fmt.Errorf("カード #%d は保存済みです。起動失敗: %w（start %d で再試行）", id, err, id)
-		}
+	if attempt == 0 {
+		return id, nil
 	}
-	return id, nil
+	err := LaunchAttempt(s, herdrBin, id, attempt)
+	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return id, fmt.Errorf("カード #%d は保存済みです。起動失敗: %w（start %d で再試行）", id, err, id)
+	}
+	return id, err
 }

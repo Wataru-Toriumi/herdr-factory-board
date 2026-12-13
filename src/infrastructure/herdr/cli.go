@@ -65,16 +65,41 @@ func ListWorkspacesContext(ctx context.Context, bin string) ([]Workspace, error)
 	return workspaces, nil
 }
 
+// 1行の通知には操作名と復旧手順を表示し、呼び出し側では期限切れを判別できるようにする。
+type paneTimeout string
+
+func (e paneTimeout) Error() string { return string(e) }
+func (e paneTimeout) Unwrap() error { return context.DeadlineExceeded }
+
+func runPaneCommand(bin, timeoutMessage string, args ...string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	// CLI 終了後も子プロセスが出力パイプを保持する場合に備える。
+	cmd.WaitDelay = 100 * time.Millisecond
+	out, err := cmd.CombinedOutput()
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, exec.ErrWaitDelay) {
+		return paneTimeout(timeoutMessage)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
 func OpenPlugin(bin, entry string, env ...string) error {
 	args := []string{"plugin", "pane", "open", "--plugin", os.Getenv("HERDR_PLUGIN_ID"), "--entrypoint", entry, "--placement", "tab", "--workspace", os.Getenv("HERDR_WORKSPACE_ID"), "--no-focus"}
 	for _, v := range env {
 		args = append(args, "--env", v)
 	}
-	out, err := exec.Command(bin, args...).CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	name := entry
+	switch entry {
+	case "worker":
+		name = "ワーカー"
+	case "scheduler":
+		name = "スケジューラー"
 	}
-	return nil
+	return runPaneCommand(bin, name+"起動タイムアウト", args...)
 }
 
 type Pane struct {
@@ -105,14 +130,14 @@ func ListPanesContext(ctx context.Context, bin string) ([]Pane, error) {
 	return response.Result.Panes, nil
 }
 
+func focusTimeoutMessage(target string) string {
+	return target + "のフォーカスがタイムアウト。状態を確認して再試行してください"
+}
+
 func FocusPane(bin, pane string) error {
-	return exec.Command(bin, "plugin", "pane", "focus", pane).Run()
+	return runPaneCommand(bin, focusTimeoutMessage("ペイン"), "plugin", "pane", "focus", pane)
 }
 
 func FocusAgent(bin, pane string) error {
-	out, err := exec.Command(bin, "agent", "focus", pane).CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
-	}
-	return nil
+	return runPaneCommand(bin, focusTimeoutMessage("エージェント"), "agent", "focus", pane)
 }

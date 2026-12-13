@@ -1,8 +1,11 @@
 package scheduler
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -397,5 +400,79 @@ func TestPendingAndRetriedCardsCannotOverlapExistingWorker(t *testing.T) {
 	b, err := s.Read()
 	if err != nil || b.Cards[1].Status != board.Todo || b.Cards[2].Status != board.Failed {
 		t.Fatalf("起動を見送ったカード = %+v, %v", b.Cards, err)
+	}
+}
+
+func TestWorkerTimeoutDoesNotStopOtherSchedules(t *testing.T) {
+	t.Parallel()
+	s := store.Store{Dir: t.TempDir()}
+	bin := filepath.Join(s.Dir, "herdr")
+	script := `#!/bin/sh
+case "$*" in
+    *FACTORY_CARD=3*) exec sleep 5 ;;
+    *FACTORY_CARD=4*) exit 0 ;;
+    *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Edit(func(b *board.State) error {
+		b.AddSchedule(schedule.Rule{Dir: s.Dir, Time: "09:00"})
+		b.AddSchedule(schedule.Rule{Dir: s.Dir, Time: "09:00"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	err := RunDue(s, bin, now)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "recover 3") || !strings.Contains(err.Error(), "start 3") {
+		t.Fatalf("起動の復旧手順 = %v", err)
+	}
+	if err := RunDue(s, "false", now.Add(time.Minute)); err != nil {
+		t.Fatalf("起動要求が再送されました: %v", err)
+	}
+	b, err := s.Read()
+	if err != nil || len(b.Cards) != 2 {
+		t.Fatalf("履歴 = %+v, %v", b.Cards, err)
+	}
+	for _, c := range b.Cards {
+		if c.Status != board.Starting || c.Attempt != 1 {
+			t.Fatalf("起動予約 = %+v", c)
+		}
+	}
+	// タイムアウト後に届いた最初の要求だけが作業を開始できる。
+	if err := s.EditCard(3, func(c *board.Card) error {
+		if !c.MarkAttemptRunning(1, "pane") || c.MarkAttemptRunning(1, "duplicate") {
+			return errors.New("遅れて届いた起動要求の扱いが不正です")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSchedulerTimeoutKeepsRegistration(t *testing.T) {
+	t.Parallel()
+	s := store.Store{Dir: t.TempDir()}
+	bin := filepath.Join(s.Dir, "herdr")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec sleep 5\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	id, err := RegisterRule(s, bin, schedule.Rule{Dir: s.Dir, Prompt: "調査"}, schedule.Daily, "09:00")
+	if id != 1 || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "保存済み") || !strings.Contains(err.Error(), "scheduler") {
+		t.Fatalf("登録済みの予定と復旧手順 = #%d, %v", id, err)
+	}
+	lock, err := tryAcquireSchedulerLock(s)
+	if err != nil || lock == nil {
+		t.Fatalf("スケジューラーのロック = %v, %v", lock, err)
+	}
+	defer lock.Close()
+	if err := EnsureRunning(s, "false"); err != nil {
+		t.Fatalf("起動済みのスケジューラーに再度起動を要求しました: %v", err)
+	}
+	b, err := s.Read()
+	if err != nil || len(b.Schedules) != 1 || b.Schedules[0].ID != id {
+		t.Fatalf("保存済みの予定 = %+v, %v", b.Schedules, err)
 	}
 }

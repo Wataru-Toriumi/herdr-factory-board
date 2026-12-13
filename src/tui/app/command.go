@@ -44,6 +44,7 @@ func (u *boardUI) runCommand(cmd command.Command, dir string) error {
 }
 
 func (u *boardUI) focusAgent(row agentlist.Row) {
+	u.notice.SetText("")
 	var err error
 	if row.CardID != 0 {
 		err = worker.Focus(u.store, u.herdr, row.CardID)

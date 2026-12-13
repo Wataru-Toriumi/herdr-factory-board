@@ -2,6 +2,7 @@
 package scheduler
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -51,7 +52,11 @@ func EnsureRunning(s store.Store, herdrBin string) error {
 	if err != nil || active {
 		return err
 	}
-	return herdr.OpenPlugin(herdrBin, "scheduler")
+	err = herdr.OpenPlugin(herdrBin, "scheduler")
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("%w。停止中なら scheduler で再試行", err)
+	}
+	return err
 }
 
 // 同じ予定の二重実行を防ぐため、実行時刻の更新と履歴カードの作成を一度に保存する。

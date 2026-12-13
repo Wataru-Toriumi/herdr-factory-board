@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -38,6 +39,9 @@ func RegisterRule(s store.Store, herdrBin string, rule schedule.Rule, kind, when
 		return 0, err
 	}
 	if err := EnsureRunning(s, herdrBin); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return id, fmt.Errorf("予定 #%d 保存済み。%w", id, err)
+		}
 		return id, fmt.Errorf("予定 #%d は保存済みです。scheduler で起動を再試行してください（%w）", id, err)
 	}
 	return id, nil
