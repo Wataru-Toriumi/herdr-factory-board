@@ -12,26 +12,31 @@ import (
 
 const retainedRuns = 100
 
+func archiveCandidates(b board.State) map[int]board.Card {
+	seen := make(map[int]int)
+	move := make(map[int]board.Card)
+	for i := len(b.Cards) - 1; i >= 0; i-- {
+		c := b.Cards[i]
+		id := c.SourceScheduleID()
+		if id <= 0 {
+			continue
+		}
+		switch c.Status {
+		case board.Done, board.Failed, board.Canceled:
+			seen[id]++
+			if seen[id] > retainedRuns {
+				move[c.ID] = c
+			}
+		}
+	}
+	return move
+}
+
 // ArchiveRuns は予定ごとに新しい終了済みカードを残し、古い分を退避する。
 func (s Store) ArchiveRuns() (int, error) {
 	count := 0
 	err := s.Edit(func(b *board.State) error {
-		seen := make(map[int]int)
-		move := make(map[int]board.Card)
-		for i := len(b.Cards) - 1; i >= 0; i-- {
-			c := b.Cards[i]
-			id := c.SourceScheduleID()
-			if id <= 0 {
-				continue
-			}
-			switch c.Status {
-			case board.Done, board.Failed, board.Canceled:
-				seen[id]++
-				if seen[id] > retainedRuns {
-					move[c.ID] = c
-				}
-			}
-		}
+		move := archiveCandidates(*b)
 		if len(move) == 0 {
 			return nil
 		}
@@ -51,7 +56,11 @@ func (s Store) ArchiveRuns() (int, error) {
 }
 
 func (s Store) readArchive() (map[int]board.Card, error) {
-	data, err := os.ReadFile(filepath.Join(s.Dir, "archive.json"))
+	return readArchiveFile(filepath.Join(s.Dir, "archive.json"))
+}
+
+func readArchiveFile(path string) (map[int]board.Card, error) {
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return make(map[int]board.Card), nil
 	}
@@ -76,7 +85,11 @@ func (s Store) saveArchive(move map[int]board.Card) error {
 	for id, c := range move {
 		cards[id] = c
 	}
-	f, err := os.CreateTemp(s.Dir, ".archive-*")
+	return writeArchiveFile(filepath.Join(s.Dir, "archive.json"), cards)
+}
+
+func writeArchiveFile(path string, cards map[int]board.Card) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".archive-*")
 	if err != nil {
 		return err
 	}
@@ -92,10 +105,10 @@ func (s Store) saveArchive(move map[int]board.Card) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	if err := os.Rename(f.Name(), filepath.Join(s.Dir, "archive.json")); err != nil {
+	if err := os.Rename(f.Name(), path); err != nil {
 		return err
 	}
-	dir, err := os.Open(s.Dir)
+	dir, err := os.Open(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
