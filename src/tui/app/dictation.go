@@ -103,6 +103,11 @@ func (u *boardUI) finishVoiceInput(text string, err error) {
 	}
 	v.form.SetFocus(v.form.GetFormItemIndex(v.prompt.GetLabel()))
 	u.app.SetFocus(v.form)
-	u.hint.SetText(v.previousHint)
+	if u.activePage() == "chat" {
+		// 録音中に受け取った回答は、次の定期更新で差分がなくてもここで反映する。
+		u.refreshChat(u.board.state)
+	} else {
+		u.hint.SetText(v.previousHint)
+	}
 	u.showWorkDir()
 }

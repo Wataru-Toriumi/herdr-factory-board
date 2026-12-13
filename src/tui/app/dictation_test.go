@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -91,6 +92,48 @@ func TestDictationForms(t *testing.T) {
 			}
 			if tc.action == "error" && !strings.Contains(u.notice.GetText(false), "マイクの許可") {
 				t.Fatal("許可エラーが表示されません")
+			}
+		})
+	}
+}
+
+func TestChatReplyDuringDictation(t *testing.T) {
+	for _, tc := range []struct {
+		name, text, want string
+		err              error
+	}{
+		{"確定", "続き", "下書き続き", nil},
+		{"取消", "", "下書き", nil},
+		{"エラー", "", "下書き", errors.New("認識エラー")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u := newDictationUI(t, "read -r cmd")
+			c := board.Card{ID: 1, Status: board.AwaitingDesignReview, Phase: board.DesignPhase, Design: "設計案",
+				Chat: []board.ChatTurn{{Question: "質問"}}}
+			update := func(card board.Card) {
+				u.applyRefresh(boardSnapshot{readAt: time.Now(), state: board.State{Cards: []board.Card{card}}}, sessionSnapshot{})
+			}
+			update(c)
+			u.openCardDetail(c)
+			u.openChat()
+			field := u.chatForm.Message.SetText("下書き", true)
+			u.key(tcell.NewEventKey(tcell.KeyCtrlR, 0, 0))
+			if u.activePage() != "dictation" {
+				t.Fatal("音声入力を開始できません")
+			}
+			// 録音中の1回だけカードが更新され、ダイアログを閉じた後は差分がない。
+			c.Chat = []board.ChatTurn{{Question: "質問", Reply: "届いた回答"}}
+			update(c)
+			u.finishVoiceInput(tc.text, tc.err)
+			if u.activePage() != "chat" || !strings.Contains(u.detail.GetText(false), "届いた回答") || u.chatForm.Form.GetButtonIndex("会話で設計を更新") < 0 {
+				t.Fatal("復帰時に回答と設計更新ボタンが表示されません")
+			}
+			update(c)
+			if u.app.GetFocus() != field || field.GetText() != tc.want || !strings.Contains(u.hint.GetText(false), "送信") {
+				t.Fatalf("復帰後の入力欄 = %q, 操作案内 = %q", field.GetText(), u.hint.GetText(false))
+			}
+			if tc.err != nil && u.notice.GetText(false) != tc.err.Error() {
+				t.Fatal("エラー通知が消えました")
 			}
 		})
 	}
