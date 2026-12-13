@@ -1,6 +1,9 @@
 package board
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 // QueueAttempt は開始条件の確認後に呼び、ワーカーへ渡す実行番号を返す。
 func (c *Card) QueueAttempt() int {
@@ -13,6 +16,7 @@ func (c *Card) QueueAttempt() int {
 		c.AttemptChatTurns--
 	}
 	c.Attempt++
+	c.StartedAt, c.FinishedAt = time.Time{}, time.Time{}
 	c.Status, c.Pane, c.Result = Starting, "", ""
 	return c.Attempt
 }
@@ -25,8 +29,15 @@ func (c *Card) MarkAttemptRunning(attempt int, pane string) bool {
 	if !c.isStartingAttempt(attempt) {
 		return false
 	}
+	c.StartedAt = time.Now().UTC()
 	c.Status, c.Pane = Running, pane
 	return true
+}
+
+func (c *Card) finishTiming() {
+	if c.Status == Running && !c.StartedAt.IsZero() {
+		c.FinishedAt = time.Now().UTC()
+	}
 }
 
 func (c *Card) FailAttemptLaunch(attempt int, message string) {
@@ -52,6 +63,7 @@ func (c *Card) RecoverInterruptedAttempt() error {
 	if c.Status != Starting && c.Status != Running {
 		return errors.New("中断した実行だけを復旧できます")
 	}
+	c.finishTiming()
 	c.Status, c.Result = Failed, "中断した実行を手動で復旧しました"
 	return nil
 }
@@ -62,6 +74,7 @@ func (c *Card) FinishAttempt(attempt int, phase, status, result string) {
 	if !c.IsRunningAttempt(attempt) {
 		return
 	}
+	c.finishTiming()
 	c.Status, c.Result = status, result
 	if status != Done {
 		return

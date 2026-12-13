@@ -26,8 +26,28 @@ func ScheduleText(body string, id int, rule *schedule.Rule, showAgent bool) stri
 	return fmt.Sprintf("定期実行 #%d  %s\n\n%s", id, timing, body)
 }
 
+func attemptTiming(c board.Card, now time.Time) string {
+	if c.StartedAt.IsZero() {
+		return ""
+	}
+	const layout = "2006-01-02 15:04:05"
+	text := "開始: " + c.StartedAt.Local().Format(layout)
+	end := c.FinishedAt
+	label := "所要時間"
+	if c.Status == board.Running {
+		end, label = now, "経過時間"
+	} else if !end.IsZero() {
+		text += "  終了: " + end.Local().Format(layout)
+	}
+	if !end.Before(c.StartedAt) {
+		text += fmt.Sprintf("  %s: %s", label, end.Sub(c.StartedAt).Truncate(time.Second))
+	}
+	return text + "\n"
+}
+
 func CardText(c board.Card) string {
 	body := fmt.Sprintf("#%d  %s\n担当: %s\n作業先: %s\n", c.ID, c.Status, board.AgentLabel(c.Agent), c.Dir)
+	body += attemptTiming(c, time.Now())
 	if c.CanChat() {
 		body += "\n元の依頼\n"
 	}
