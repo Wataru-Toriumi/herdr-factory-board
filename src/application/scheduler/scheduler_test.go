@@ -66,7 +66,7 @@ func TestChangeAgentRejectsStaleSelection(t *testing.T) {
 	}
 }
 
-func TestRunDueResumesPendingCardAndRecordsSimultaneousSchedules(t *testing.T) {
+func TestRunDueSkipsStartingScheduleAndStartsIndependentSchedule(t *testing.T) {
 	s := store.Store{Dir: t.TempDir()}
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.Local)
 	err := s.Edit(func(b *board.State) error {
@@ -101,7 +101,7 @@ func TestRunDueResumesPendingCardAndRecordsSimultaneousSchedules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b.Cards) != 3 || b.Cards[1].ScheduleID != 1 || b.Cards[2].ScheduleID != 3 {
+	if len(b.Cards) != 2 || b.Cards[0].ScheduleID != 1 || b.Cards[1].ScheduleID != 3 || b.Schedules[0].LastDate != "2026-11-23" {
 		t.Fatalf("同時刻の予定から作成したカード: %+v", b.Cards)
 	}
 	for _, c := range b.Cards {
@@ -223,5 +223,85 @@ func TestPendingCardWaitsWhenWindowClosesBeforeLaunch(t *testing.T) {
 	b, err = s.Read()
 	if err != nil || len(b.Cards) != 1 || b.Cards[0].Status != board.Starting {
 		t.Fatalf("翌日の起動 = %+v, %v", b.Cards, err)
+	}
+}
+
+func TestRunDueSkipsBusyIntervalWithoutShiftingNextRun(t *testing.T) {
+	for _, status := range []string{board.Running, board.Todo} {
+		t.Run(status, func(t *testing.T) {
+			s := store.Store{Dir: t.TempDir()}
+			first := time.Date(2026, 11, 23, 10, 15, 0, 0, time.Local)
+			if err := s.Edit(func(b *board.State) error {
+				b.AddSchedule(schedule.Rule{Dir: s.Dir, Interval: &schedule.Interval{Minutes: 15, NextRun: first}})
+				b.RecordDueSchedules(first)
+				if status == board.Running {
+					c := &b.Cards[0]
+					attempt := c.QueueAttempt()
+					c.MarkAttemptRunning(attempt, "pane")
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			run := func(after time.Duration) board.State {
+				t.Helper()
+				if err := RunDue(s, "true", first.Add(after)); err != nil {
+					t.Fatal(err)
+				}
+				b, err := s.Read()
+				if err != nil {
+					t.Fatal(err)
+				}
+				return b
+			}
+			b := run(16 * time.Minute)
+			want := board.Running
+			if status == board.Todo {
+				want = board.Starting
+			}
+			if len(b.Cards) != 1 || b.Cards[0].Status != want || b.Cards[0].Attempt != 1 {
+				t.Fatalf("10:31 のカード = %+v", b.Cards)
+			}
+			if next := b.Schedules[0].Interval.NextRun; !next.Equal(first.Add(30 * time.Minute)) {
+				t.Fatalf("見送り後の次回予定 = %v", next)
+			}
+			if err := s.EditCard(b.Cards[0].ID, func(c *board.Card) error {
+				c.Status = board.Done
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if b := run(17 * time.Minute); len(b.Cards) != 1 {
+				t.Fatalf("見送った回を再実行しました: %+v", b.Cards)
+			}
+			if b := run(30 * time.Minute); len(b.Cards) != 2 || b.Cards[1].Status != board.Starting || b.Cards[1].Source != "定期 #1 2026-11-23 10:45" {
+				t.Fatalf("10:45 のカード = %+v", b.Cards)
+			}
+		})
+	}
+}
+
+func TestPendingAndRetriedCardsCannotOverlapExistingWorker(t *testing.T) {
+	s := store.Store{Dir: t.TempDir()}
+	if err := s.Edit(func(b *board.State) error {
+		b.AddSchedule(schedule.Rule{Dir: s.Dir, Time: "12:00"})
+		// 旧形式のカードと予定番号を保存したカードが混在する。
+		b.NewCard("前回", s.Dir, "定期 #1 2026-11-22 12:00").Status = board.Running
+		b.NewCard("起動待ち", s.Dir, "定期 #1").ScheduleID = 1
+		c := b.NewCard("再試行", s.Dir, "定期 #1")
+		c.ScheduleID, c.Status = 1, board.Failed
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunDue(s, "true", time.Date(2026, 11, 23, 9, 0, 0, 0, time.Local)); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.Start(s, "true", 4); err == nil {
+		t.Error("同じ予定の再試行を受け付けました")
+	}
+	b, err := s.Read()
+	if err != nil || b.Cards[1].Status != board.Todo || b.Cards[2].Status != board.Failed {
+		t.Fatalf("起動を見送ったカード = %+v, %v", b.Cards, err)
 	}
 }

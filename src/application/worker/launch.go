@@ -28,9 +28,16 @@ func Start(s store.Store, herdrBin string, id int) error {
 
 func launchCard(s store.Store, herdrBin string, id int, prepare func(*board.Card) error) error {
 	var attempt int
-	err := s.EditCard(id, func(c *board.Card) error {
+	err := s.Edit(func(b *board.State) error {
+		c, err := b.FindCard(id)
+		if err != nil {
+			return err
+		}
 		if err := prepare(c); err != nil {
 			return err
+		}
+		if scheduleID := c.SourceScheduleID(); b.HasScheduleWorker(scheduleID) {
+			return fmt.Errorf("定期実行 #%d はすでに起動中または実行中です", scheduleID)
 		}
 		attempt = c.QueueAttempt()
 		return nil

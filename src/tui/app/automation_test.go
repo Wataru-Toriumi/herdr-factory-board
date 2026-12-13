@@ -61,7 +61,8 @@ func TestEditSchedulePromptFromDetail(t *testing.T) {
 	nextRun := time.Now().UTC().Truncate(time.Second)
 	if err := s.Edit(func(b *board.State) error {
 		id := b.AddSchedule(schedule.Rule{Dir: s.Dir, Prompt: "前の内容", Interval: &schedule.Interval{Minutes: 15, NextRun: nextRun}})
-		b.NewCard("前の内容", s.Dir, "定期 #1").ScheduleID = id
+		c := b.NewCard("前の内容", s.Dir, "定期 #1")
+		c.ScheduleID, c.Status = id, board.Done
 		return nil
 	}); err != nil {
 		t.Fatal(err)

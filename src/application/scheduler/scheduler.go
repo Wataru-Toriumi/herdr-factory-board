@@ -101,7 +101,11 @@ func startPending(s store.Store, herdrBin string, id int, clock func() time.Time
 		if c.Status != board.Todo || c.Source == "" {
 			return skip
 		}
-		i := schedule.IndexByID(b.Schedules, c.SourceScheduleID())
+		scheduleID := c.SourceScheduleID()
+		if b.HasScheduleWorker(scheduleID) {
+			return skip
+		}
+		i := schedule.IndexByID(b.Schedules, scheduleID)
 		if i >= 0 && !b.Schedules[i].Window.Allows(clock()) {
 			return skip
 		}
