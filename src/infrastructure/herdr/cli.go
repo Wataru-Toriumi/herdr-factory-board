@@ -7,9 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/internal/cli"
 )
 
 type Workspace struct {
@@ -19,13 +20,12 @@ type Workspace struct {
 	AgentStatus string `json:"agent_status"`
 }
 
+func command(bin string) cli.Command {
+	return cli.Command{Name: bin, Timeout: 2 * time.Second, WaitDelay: 100 * time.Millisecond}
+}
+
 func list(ctx context.Context, bin, resource string, response any) error {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, resource, "list").Output()
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
+	out, err := command(bin).Output(ctx, resource, "list")
 	if err != nil {
 		return err
 	}
@@ -37,16 +37,17 @@ func ListWorkspaces(bin string) ([]Workspace, error) {
 }
 
 func RenameWorkspace(ctx context.Context, bin, workspace, label string) error {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, "workspace", "rename", workspace, label).CombinedOutput()
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if err != nil {
+	return run(ctx, bin, "workspace", "rename", workspace, label)
+}
+
+func run(ctx context.Context, bin string, args ...string) error {
+	cmd := command(bin)
+	cmd.Combined = true
+	out, err := cmd.Output(ctx, args...)
+	if err != nil && len(out) > 0 {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
-	return nil
+	return err
 }
 
 func ListWorkspacesContext(ctx context.Context, bin string) ([]Workspace, error) {
@@ -72,19 +73,11 @@ func (e paneTimeout) Error() string { return string(e) }
 func (e paneTimeout) Unwrap() error { return context.DeadlineExceeded }
 
 func runPaneCommand(bin, timeoutMessage string, args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, args...)
-	// CLI 終了後も子プロセスが出力パイプを保持する場合に備える。
-	cmd.WaitDelay = 100 * time.Millisecond
-	out, err := cmd.CombinedOutput()
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, exec.ErrWaitDelay) {
+	err := run(context.Background(), bin, args...)
+	if errors.Is(err, context.DeadlineExceeded) {
 		return paneTimeout(timeoutMessage)
 	}
-	if err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
-	}
-	return nil
+	return err
 }
 
 func OpenPlugin(bin, entry string, env ...string) error {

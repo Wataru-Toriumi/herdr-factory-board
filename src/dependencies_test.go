@@ -104,7 +104,11 @@ func TestPackageDependencies(t *testing.T) {
 				if localImport {
 					t.Errorf("%s → %s: 他のモジュール内パッケージに依存できません", name, target)
 				}
-			case "src/domain/schedule", "src/infrastructure/herdr":
+			case "src/infrastructure/herdr":
+				if !standard[dep] && target != "src/infrastructure/internal/cli" {
+					t.Errorf("%s → %s: 標準ライブラリと共通 CLI だけを利用できます", name, dep)
+				}
+			case "src/domain/schedule", "src/infrastructure/internal/cli":
 				if !standard[dep] {
 					t.Errorf("%s → %s: 標準ライブラリだけを利用できます", name, dep)
 				}

@@ -12,16 +12,13 @@ import (
 	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/internal/cli"
 )
 
 func git(dir string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	cmd.WaitDelay = time.Second
-	data, err := cmd.Output()
-	if ctx.Err() != nil {
+	cmd := cli.Command{Name: "git", Dir: dir, Timeout: 30 * time.Second, WaitDelay: time.Second}
+	data, err := cmd.Output(context.Background(), args...)
+	if errors.Is(err, context.DeadlineExceeded) {
 		return "", errors.New("Git がタイムアウトしました。git worktree list で作成状況を確認してください")
 	}
 	var exit *exec.ExitError

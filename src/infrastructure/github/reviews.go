@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/internal/cli"
 )
 
 type PullRequest struct {
@@ -45,16 +47,10 @@ func run(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 func runWithInput(ctx context.Context, input io.Reader, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "gh", args...)
-	cmd.Stdin = input
-	out, err := cmd.Output()
+	cmd := cli.Command{Name: "gh", Stdin: input, Timeout: 30 * time.Second, WaitDelay: time.Second}
+	out, err := cmd.Output(ctx, args...)
 	if err == nil {
 		return out, nil
-	}
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
 	}
 	if errors.Is(err, exec.ErrNotFound) {
 		return nil, errors.New("GitHub CLI（gh）をインストールしてください")

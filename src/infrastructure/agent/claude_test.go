@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 )
@@ -61,5 +62,27 @@ esac
 				t.Fatalf("プロンプト = %q, %v", prompt, err)
 			}
 		})
+	}
+}
+
+func TestClaudeChildHoldingStdout(t *testing.T) {
+	dir := t.TempDir()
+	script := `#!/bin/sh
+sleep 5 2>/dev/null &
+echo '{"type":"result","subtype":"success","result":"最終回答"}'
+`
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	lock, err := os.CreateTemp(dir, "lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	start := time.Now()
+	status, result := Run(context.Background(), Request{Agent: board.Claude, Dir: dir}, lock, dir)
+	if time.Since(start) > 4*time.Second || status != board.Failed || !strings.Contains(result, "最終回答") {
+		t.Fatalf("子の出力待ち: %v, %q, %q", time.Since(start), status, result)
 	}
 }

@@ -35,6 +35,19 @@ CI は PR の作成・更新時と `main` への push 時に、Linux と macOS �
 
 たとえば `every 15m` の入力は、TUI から `command` を経て `scheduler` に届きます。`scheduler` は `schedule` で間隔を設定し、`store` で保存します。画面更新時は TUI が `store` からボードを、`herdr` からペイン一覧を直接読み取ります。
 
+### 外部コマンドの終了とキャンセル
+
+Herdr、GitHub CLI、Git は [共通の実行処理](../src/infrastructure/internal/cli/cli.go) を使います。親のキャンセルまたは期限到達で CLI を停止し、親のキャンセルは `context.Canceled`、期限切れと終了後の出力待ち超過は `context.DeadlineExceeded` として扱います。子プロセスがパイプを保持したときに出力を待つ上限は実行期限と別に設定します。
+
+| CLI | 実行期限 / パイプ待ち | 終了時の扱い |
+| --- | --- | --- |
+| Herdr | 2秒 / 100ミリ秒 | 一覧は標準出力の JSON を解析します。名前変更・ペイン操作の異常終了は終了コードと両出力を通知します。起動の期限切れは受理済みの可能性があるため自動で再送しません。 |
+| GitHub CLI | 30秒 / 1秒 | 未導入時はインストール、終了コード4では `gh auth login` を案内し、他の失敗では標準エラーを1行にまとめます。 |
+| Git | 30秒 / 1秒 | 非ゼロ終了時は標準エラーを表示し、期限切れでは `git worktree list` での確認を案内します。 |
+| Codex・Claude Code | 固定期限なし / 1秒 | 標準エラーは担当ペインへ送ります。キャンセル・割り込み・終了コード130は中止、他の異常終了は失敗として途中の回答も残します。 |
+
+エージェントは [専用の起動処理](../src/infrastructure/agent/agent.go) で待機シェルにロックを継承します。キャンセル時はプロセスグループ全体を停止します。Codex の最終回答はファイルから、Claude Code は実行中から標準出力の JSON ストリームを読み取ります。
+
 ### TUI の構成
 
 [run.go](../src/tui/run.go) が端末を開き、[app](../src/tui/app) が画面を組み立てます。タブ切り替え、画面間のフォーカス移動、保存、ペイン操作と、それらをまたぐ結合テストは `app` にあります。端末の貼り付け入力は [terminal](../src/tui/terminal)、共通の一覧部品と選択行の保持は `widgets` が担当します。
@@ -57,7 +70,8 @@ CI は PR の作成・更新時と `main` への push 時に、Linux と macOS �
 | 対象 | 許可する直接 import |
 | --- | --- |
 | `board` | モジュール内では `schedule` のみ |
-| `schedule`、`herdr` | 標準ライブラリのみ |
+| `schedule`、`infrastructure/internal/cli` | 標準ライブラリのみ |
+| `herdr` | 標準ライブラリと `infrastructure/internal/cli` |
 | `taskboard`、`automation` | モジュール内では `domain` 配下と `widgets` |
 | `agentlist` | モジュール内では `domain` 配下、`widgets`、ペイン・ワークスペースの型を持つ `infrastructure/herdr` |
 | `review` | モジュール内では `infrastructure/github` と `widgets` |
