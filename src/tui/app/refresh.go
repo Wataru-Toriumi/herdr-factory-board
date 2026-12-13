@@ -116,6 +116,8 @@ func (u *boardUI) renderBoard(snapshot boardSnapshot) {
 	u.projects = b.ProjectDirs()
 	u.schedules.Render(b.Schedules, u.workDir, u.board.active, u.board.schedulerErr)
 	switch u.activePage() {
+	case "task-search":
+		u.renderTaskSearch()
 	case "pending-reviews":
 		if u.renderPendingReviews() == 0 {
 			u.closeEmptyPendingReviews()

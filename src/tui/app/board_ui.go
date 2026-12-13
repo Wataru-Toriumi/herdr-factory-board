@@ -26,6 +26,7 @@ type boardUI struct {
 	pages                         *tview.Pages
 	tasks, history                *taskboard.View
 	pendingReviews                *taskboard.PendingReviews
+	search                        *taskboard.Search
 	reviews                       *review.Tab
 	showHistory                   bool
 	agents                        *agentlist.List
