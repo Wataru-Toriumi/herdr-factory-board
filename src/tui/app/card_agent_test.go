@@ -43,7 +43,11 @@ func TestAgentSelectionForCardsAndSchedules(t *testing.T) {
 	now := time.Now().Add(2 * time.Minute)
 	record := func(at time.Time) {
 		t.Helper()
-		if err := s.Edit(func(b *board.State) error { b.RecordDueSchedules(at); return nil }); err != nil {
+		if err := s.Edit(func(b *board.State) error {
+			b.RecordDueSchedules(at)
+			b.Cards[len(b.Cards)-1].Status = board.Done
+			return nil
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}

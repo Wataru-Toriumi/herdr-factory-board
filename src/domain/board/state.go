@@ -44,12 +44,39 @@ func (b State) HasDueSchedule(now time.Time) bool {
 	return false
 }
 
-// RecordDueSchedules は期限を迎えた各予定の実行を記録し、対応する履歴カードを作る。
+// HasScheduleWorker は同じ予定に起動中または実行中のワーカーがあるかを返す。
+func (b State) HasScheduleWorker(id int) bool {
+	if id == 0 {
+		return false
+	}
+	for i := range b.Cards {
+		c := &b.Cards[i]
+		if (c.Status == Starting || c.Status == Running) && c.SourceScheduleID() == id {
+			return true
+		}
+	}
+	return false
+}
+
+// RecordDueSchedules は前回分が残っている予定も時刻を進め、見送った回を繰り越さない。
 func (b *State) RecordDueSchedules(now time.Time) {
+	busy := make(map[int]bool)
+	for i := range b.Cards {
+		c := &b.Cards[i]
+		switch c.Status {
+		case Todo, Starting, Running:
+			if id := c.SourceScheduleID(); id != 0 {
+				busy[id] = true
+			}
+		}
+	}
 	for i := range b.Schedules {
 		r := &b.Schedules[i]
 		if r.Due(now) {
 			source := r.RecordOccurrence(now)
+			if busy[r.ID] {
+				continue
+			}
 			card := b.NewCard(r.Prompt, r.Dir, source)
 			card.ScheduleID, card.Agent = r.ID, r.Agent
 		}

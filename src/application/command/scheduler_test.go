@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/scheduler"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
 )
 
@@ -73,6 +74,14 @@ func TestIntervalScheduleAcrossTicks(t *testing.T) {
 		}
 		if len(b.Cards) != tc.cards || !b.Schedules[0].Interval.NextRun.Equal(first.Add(tc.next)) {
 			t.Fatalf("初回から %v 後の状態: %+v", tc.offset, b)
+		}
+		if n := len(b.Cards); n > 0 && b.Cards[n-1].Status == board.Starting {
+			if err := s.EditCard(b.Cards[n-1].ID, func(c *board.Card) error {
+				c.Status = board.Done
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 }
