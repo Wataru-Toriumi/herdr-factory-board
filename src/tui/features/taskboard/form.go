@@ -15,6 +15,7 @@ type Form struct {
 	*tview.Form
 	Prompt                    *tview.TextArea
 	Project                   string
+	agentSelected             bool
 	agent, mode               *tview.DropDown
 	save, pickProject, cancel func()
 }
@@ -28,6 +29,7 @@ func NewForm(project string, submit func(prompt, agent string, mode board.TaskSt
 	}
 	agent.SetCurrentOption(0)
 	f := &Form{Form: tview.NewForm(), Prompt: prompt, Project: project, agent: agent, pickProject: pickProject, cancel: cancel}
+	agent.SetSelectedFunc(func(string, int) { f.agentSelected = true })
 	save := func(mode board.TaskStartMode) {
 		index, _ := agent.GetCurrentOption()
 		submit(strings.TrimSpace(prompt.GetText()), agents[index], mode)
@@ -76,6 +78,15 @@ func (f *Form) Hint() string {
 
 func (f *Form) SelectAgent(agent string) {
 	f.agent.SetCurrentOption(max(0, slices.Index(board.Agents(), agent)))
+}
+
+// ApplyDefaultAgent は担当を手動で選ぶまで、作業先の変更に追従する。
+func (f *Form) ApplyDefaultAgent(agent string) {
+	if f.agentSelected {
+		return
+	}
+	f.SelectAgent(agent)
+	f.agentSelected = false
 }
 
 func (f *Form) Context() string {

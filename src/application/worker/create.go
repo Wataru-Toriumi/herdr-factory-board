@@ -22,7 +22,7 @@ func CreateTask(s store.Store, herdrBin, dir, prompt, agent string, mode board.T
 	var id, attempt int
 	if err := s.Edit(func(b *board.State) error {
 		c := b.NewCard(prompt, dir, "")
-		c.Agent = b.AgentForNewItem(agent)
+		c.Agent = b.AgentForNewItem(dir, agent)
 		id = c.ID
 		switch mode {
 		case board.SaveOnly:

@@ -13,7 +13,7 @@ func (u *boardUI) newTaskForm() {
 	if dir == "" && len(u.projects) == 1 {
 		dir = u.projects[0]
 	}
-	u.openTaskForm(dir, u.board.state.EffectiveDefaultAgent(), "")
+	u.openTaskForm(dir, "", "")
 }
 
 func (u *boardUI) openTaskForm(dir, agent, prompt string) {
@@ -21,7 +21,11 @@ func (u *boardUI) openTaskForm(dir, agent, prompt string) {
 		u.notice.SetText("")
 		u.closeTaskForm()
 	})
-	u.taskForm.SelectAgent(agent)
+	if prompt != "" || agent != "" {
+		u.taskForm.SelectAgent(agent)
+	} else {
+		u.taskForm.ApplyDefaultAgent(u.board.state.AgentForNewItem(dir, ""))
+	}
 	u.taskForm.Prompt.SetText(prompt, true)
 	u.showTaskForm()
 }
@@ -54,6 +58,7 @@ func (u *boardUI) pickTaskProject() {
 	u.pickProject(u.taskForm.Project, false, func(dir string) {
 		u.taskForm.Project = dir
 		u.refresh()
+		u.taskForm.ApplyDefaultAgent(u.board.state.AgentForNewItem(dir, ""))
 	})
 }
 

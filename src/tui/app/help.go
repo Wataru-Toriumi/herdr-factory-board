@@ -20,7 +20,7 @@ func (u *boardUI) help() {
 	fmt.Fprintln(&text, review.Help)
 	fmt.Fprintln(&text, "実装レビュー中は r で修正を依頼。承認後は u でレビュー中に戻せます。キャンセル済みの手動タスクは u で未着手に戻せます。")
 	fmt.Fprintln(&text, "一覧の p で表示を絞り込みます。n で新規タスクのフォームを開きます。Ctrl+P で作業先を選択、本文は Enter で改行。「保存後の動作」で設計開始・直接実行を選んで確定。Ctrl+S は未着手で保存。未着手の手動タスクは詳細の p で作業先を変更できます。")
-	fmt.Fprintln(&text, "一覧の Ctrl+G で新規タスク・予定の既定の担当を設定します。フォームの Ctrl+G でその1件の担当を切り替えます。未着手の手動カードや予定では、詳細画面の g で担当を変更できます。")
+	fmt.Fprintln(&text, "一覧の Ctrl+G でワークスペース、タスク一覧の G で作業先の既定の担当を設定します。フォームの Ctrl+G でその1件の担当を切り替えます。未着手の手動カードや予定では、詳細画面の g で担当を変更できます。")
 	fmt.Fprintln(&text, "コマンドはそのまま入力し、Enter で確定。Esc でキャンセル。")
 	fmt.Fprintln(&text, "dir 絶対パス / add 作業内容 / daily HH:MM 作業内容 / every 15m 作業内容")
 	fmt.Fprintln(&text, "start 番号 / open 番号 / result 番号 / recover 番号")
