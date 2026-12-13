@@ -8,6 +8,7 @@ const (
 	CancelCard Action = iota
 	ChangeCardAgent
 	ChangeProject
+	CreateWorktree
 	StartDesign
 	ApproveResult
 	EditFeedback
@@ -85,8 +86,10 @@ func cardShortcuts(c *board.Card) ShortcutList {
 		shortcuts = append(shortcuts,
 			Shortcut{'e', "本文編集", EditTask},
 			Shortcut{'g', "担当を変更", ChangeCardAgent},
-			Shortcut{'p', "作業先を変更", ChangeProject},
 		)
+		if c.Worktree == nil {
+			shortcuts = append(shortcuts, Shortcut{'b', "Worktree を作成", CreateWorktree}, Shortcut{'p', "作業先を変更", ChangeProject})
+		}
 	}
 	switch {
 	case c.CanStartDesign():

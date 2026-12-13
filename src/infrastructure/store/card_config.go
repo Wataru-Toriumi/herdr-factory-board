@@ -18,6 +18,9 @@ func (s Store) ChangeCardPrompt(seen board.Card, prompt string) error {
 }
 
 func (s Store) ChangeCardProject(seen board.Card, dir string) error {
+	if seen.Worktree != nil {
+		return errors.New("Worktree を使用中のカードは作業先を変更できません")
+	}
 	return s.editCardConfig(seen, "チケットが更新されました。最新の作業先と状態を確認してください", func(c *board.Card) {
 		c.Dir = dir
 	})

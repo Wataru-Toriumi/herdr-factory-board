@@ -14,6 +14,7 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/worktree"
 )
 
 func workerLockName(id int) string {
@@ -43,13 +44,18 @@ func Run(s store.Store) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("#%d  %s\n作業先: %s\n\n", id, task.Prompt, task.Dir)
+	fmt.Printf("#%d  %s\n作業先: %s\n\n", id, task.Prompt, task.ExecutionDir())
 	resultPath := filepath.Join(s.Dir, fmt.Sprintf(".result-%d-%d", id, attempt))
 	defer os.Remove(resultPath)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go watchCardCancellation(ctx, cancel, s, task)
-	status, result := runAgent(ctx, taskRequest(task), lock, resultPath)
+	var status, result string
+	if err := worktree.Verify(task); err != nil {
+		status, result = board.Failed, err.Error()
+	} else {
+		status, result = runAgent(ctx, taskRequest(task), lock, resultPath)
+	}
 	return s.EditCard(id, func(c *board.Card) error {
 		c.FinishAttempt(task.Attempt, task.Phase, status, result)
 		return nil

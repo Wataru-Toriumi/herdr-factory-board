@@ -3,6 +3,9 @@ package app
 import "github.com/gdamore/tcell/v2"
 
 func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
+	if u.creatingWorktree {
+		return nil
+	}
 	key := event.Key()
 	switch u.activePage() {
 	case "task-search":

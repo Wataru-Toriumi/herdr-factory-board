@@ -38,6 +38,8 @@ func (u *boardUI) runDetailAction(action detail.Action) {
 		u.changeCardAgent(*u.detail.Card())
 	case detail.ChangeProject:
 		u.pickCardProject(*u.detail.Card())
+	case detail.CreateWorktree:
+		u.createWorktree(*u.detail.Card())
 	case detail.StartDesign:
 		u.launchDetailPhase(board.DesignPhase, "")
 	case detail.ApproveResult:
@@ -115,15 +117,15 @@ func (u *boardUI) editFeedback() {
 			u.notice.SetText("修正内容を入力してください")
 			return
 		}
-		u.closeFeedbackEditor()
+		u.closeDetailInput()
 		u.launchDetailPhase(u.detail.Card().Phase, value)
 	}, func() {
-		u.closeFeedbackEditor()
+		u.closeDetailInput()
 		u.refresh()
 	})
 }
 
-func (u *boardUI) closeFeedbackEditor() {
+func (u *boardUI) closeDetailInput() {
 	u.editor = inputSession{}
 	u.notice.SetText("")
 	u.footer.SwitchToPage("keys")
