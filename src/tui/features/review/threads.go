@@ -11,10 +11,12 @@ import (
 // threadsView は選択中のスレッドの全文を表示し、返信中も会話を読めるようにする。
 type threadsView struct {
 	*tview.Flex
-	List    *tview.List
-	Body    *tview.TextView
-	Editor  *tview.TextArea
-	threads []github.ReviewThread
+	List           *tview.List
+	Body           *tview.TextView
+	Editor         *tview.TextArea
+	threads        []github.ReviewThread
+	all            []github.ReviewThread
+	unresolvedOnly bool
 }
 
 func newThreadsView() *threadsView {
@@ -32,14 +34,30 @@ func newThreadsView() *threadsView {
 }
 
 func (v *threadsView) Load(threads []github.ReviewThread, selectedID int64) {
+	v.all = threads
 	v.List.Clear()
-	v.threads = threads
-	if len(threads) == 0 {
+	v.threads = nil
+	label := "すべて"
+	if v.unresolvedOnly {
+		label = "未解決のみ"
+	}
+	for _, t := range threads {
+		if v.unresolvedOnly && (t.Resolved == nil || *t.Resolved) {
+			continue
+		}
+		v.threads = append(v.threads, t)
+	}
+	v.List.SetTitle(fmt.Sprintf(" レビューコメント · %s %d件 ", label, len(v.threads)))
+	if len(v.threads) == 0 {
+		if v.unresolvedOnly {
+			v.Body.SetText("未解決と確認できたスレッドはありません。f で全件を表示します")
+			return
+		}
 		v.Body.SetText("レビューコメントはありません")
 		return
 	}
 	selected := 0
-	for i, thread := range threads {
+	for i, thread := range v.threads {
 		c := thread.Root
 		if c.ID == 0 && len(thread.Replies) > 0 {
 			c = thread.Replies[0]
@@ -51,7 +69,14 @@ func (v *threadsView) Load(threads []github.ReviewThread, selectedID int64) {
 		case c.OriginalLine > 0:
 			location += fmt.Sprintf(":%d（以前の差分）", c.OriginalLine)
 		}
-		title := fmt.Sprintf("%s  @%s  %s", location, c.User.Login, strings.Join(strings.Fields(c.Body), " "))
+		state := "状態不明"
+		if thread.Resolved != nil {
+			state = "未解決"
+			if *thread.Resolved {
+				state = "解決済み"
+			}
+		}
+		title := fmt.Sprintf("%s  %s  @%s  %s", state, location, c.User.Login, strings.Join(strings.Fields(c.Body), " "))
 		v.List.AddItem(tview.Escape(title), "", 0, nil)
 		if thread.ID == selectedID {
 			selected = i

@@ -9,7 +9,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-const diffHint = "t スレッド  c コメント  ↑↓ 行選択  ←→ 横移動  PgUp/PgDn ページ移動  Esc 一覧へ"
+const diffHint = "a 承認  r 変更依頼  t スレッド  c コメント  ↑↓ 行選択  ←→ 横移動  PgUp/PgDn ページ移動  Esc 一覧へ"
 
 type diffSession struct {
 	*diffView
@@ -19,6 +19,7 @@ type diffSession struct {
 	revision    github.Revision
 	commentLine github.DiffLine
 	sending     bool
+	event       github.ReviewEvent
 }
 
 func (u *Tab) openReviewDiff(pr github.PullRequest) {
@@ -69,7 +70,11 @@ func (u *Tab) diffKey(event *tcell.EventKey) *tcell.EventKey {
 			u.closeReviewEditor()
 			u.notice.SetText("")
 		case tcell.KeyCtrlS:
-			u.submitReviewComment()
+			if d.event != "" {
+				u.confirmReview()
+			} else {
+				u.submitReview()
+			}
 		default:
 			return event
 		}
@@ -84,6 +89,19 @@ func (u *Tab) diffKey(event *tcell.EventKey) *tcell.EventKey {
 		u.Activate(u.listHint)
 	case event.Key() == tcell.KeyRune && event.Rune() == 't':
 		u.openReviewThreads()
+	case event.Key() == tcell.KeyRune && (event.Rune() == 'a' || event.Rune() == 'r'):
+		if d.revision.HeadRefOid == "" {
+			u.notice.SetText("PR の版を確認できません。差分を開き直してください")
+			return nil
+		}
+		d.event = github.Approve
+		if event.Rune() == 'r' {
+			d.event = github.RequestChanges
+		}
+		d.Edit(" " + d.eventLabel() + " ")
+		u.app.EnablePaste(true).SetFocus(d.Editor)
+		u.notice.SetText("")
+		u.hint.SetText(reviewEditorHint)
 	case event.Key() == tcell.KeyRune && event.Rune() == 'c':
 		line, ok := d.Target()
 		if !ok {
@@ -108,14 +126,15 @@ func (u *Tab) diffKey(event *tcell.EventKey) *tcell.EventKey {
 func (u *Tab) closeReviewEditor() {
 	d := u.diff
 	d.CloseEditor()
+	d.event = ""
 	u.app.EnablePaste(false).SetFocus(d.Lines)
 	u.hint.SetText(diffHint)
 }
 
-func (u *Tab) submitReviewComment() {
+func (u *Tab) submitReview() {
 	d := u.diff
 	body := d.Editor.GetText()
-	if strings.TrimSpace(body) == "" {
+	if d.event == "" && strings.TrimSpace(body) == "" {
 		u.notice.SetText("コメントを入力してください")
 		return
 	}
@@ -124,7 +143,14 @@ func (u *Tab) submitReviewComment() {
 	u.notice.SetText("GitHub に投稿中…")
 	u.hint.SetText("")
 	go func() {
-		err := github.PostReviewComment(d.ctx, d.pr, d.revision, d.commentLine, body)
+		var err error
+		label := "レビューコメント"
+		if d.event != "" {
+			label = d.eventLabel()
+			err = github.SubmitReview(d.ctx, d.pr, d.revision, d.event, body)
+		} else {
+			err = github.PostReviewComment(d.ctx, d.pr, d.revision, d.commentLine, body)
+		}
 		if d.ctx.Err() != nil {
 			return
 		}
@@ -135,12 +161,16 @@ func (u *Tab) submitReviewComment() {
 			d.sending = false
 			if err != nil {
 				u.app.EnablePaste(true)
-				u.hint.SetText("Ctrl+S GitHub に投稿  Esc 取消")
-				u.notice.SetText("レビューコメントの投稿を確認できませんでした: " + err.Error())
+				if d.event != "" {
+					u.hint.SetText(reviewEditorHint)
+				} else {
+					u.hint.SetText("Ctrl+S GitHub に投稿  Esc 取消")
+				}
+				u.notice.SetText(label + "の投稿を確認できませんでした: " + err.Error())
 				return
 			}
 			u.closeReviewEditor()
-			u.notice.SetText("レビューコメントを投稿しました")
+			u.notice.SetText(label + "を投稿しました")
 		})
 	}()
 }

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
+	"strings"
 )
 
 type ReviewComment struct {
@@ -17,9 +19,10 @@ type ReviewComment struct {
 }
 
 type ReviewThread struct {
-	ID      int64
-	Root    ReviewComment
-	Replies []ReviewComment
+	ID       int64
+	Root     ReviewComment
+	Replies  []ReviewComment
+	Resolved *bool
 }
 
 func ReviewThreads(ctx context.Context, pr PullRequest) ([]ReviewThread, error) {
@@ -56,11 +59,70 @@ func ReviewThreads(ctx context.Context, pr PullRequest) ([]ReviewThread, error) 
 			}
 		}
 	}
+	if len(threads) > 0 {
+		states, err := threadStates(ctx, pr, target.Hostname())
+		if err != nil {
+			return threads, fmt.Errorf("解決状態の取得に失敗しました: %w", err)
+		}
+		for i := range threads {
+			if resolved, ok := states[strconv.FormatInt(threads[i].ID, 10)]; ok {
+				threads[i].Resolved = &resolved
+			}
+		}
+	}
 	return threads, nil
 }
 
 func ReplyToReview(ctx context.Context, pr PullRequest, rootID int64, body string) error {
-	return pr.postComment(ctx, fmt.Sprintf("/%d/replies", rootID), struct {
+	return pr.post(ctx, pr.commentsEndpoint()+fmt.Sprintf("/%d/replies", rootID), struct {
 		Body string `json:"body"`
 	}{body})
+}
+
+// REST のコメント一覧には解決状態がないため、先頭コメントの ID でスレッドを照合する。
+const threadQuery = `query($owner:String!, $name:String!, $number:Int!, $endCursor:String) {
+  repository(owner:$owner, name:$name) {
+    pullRequest(number:$number) {
+      reviewThreads(first:100, after:$endCursor) {
+        nodes { isResolved comments(first:1) { nodes { fullDatabaseId } } }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }
+}`
+
+func threadStates(ctx context.Context, pr PullRequest, host string) (map[string]bool, error) {
+	owner, name, _ := strings.Cut(pr.Repository.NameWithOwner, "/")
+	out, err := run(ctx, "api", "graphql", "--hostname", host, "--paginate", "--slurp",
+		"-f", "query="+threadQuery, "-f", "owner="+owner, "-f", "name="+name, "-F", fmt.Sprintf("number=%d", pr.Number))
+	if err != nil {
+		return nil, err
+	}
+	type thread struct {
+		IsResolved bool
+		Comments   struct {
+			Nodes []struct{ FullDatabaseID string }
+		}
+	}
+	var pages []struct {
+		Data struct {
+			Repository struct {
+				PullRequest struct {
+					ReviewThreads struct{ Nodes []thread }
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(out, &pages); err != nil {
+		return nil, err
+	}
+	states := make(map[string]bool)
+	for _, page := range pages {
+		for _, t := range page.Data.Repository.PullRequest.ReviewThreads.Nodes {
+			if len(t.Comments.Nodes) > 0 {
+				states[t.Comments.Nodes[0].FullDatabaseID] = t.IsResolved
+			}
+		}
+	}
+	return states, nil
 }
