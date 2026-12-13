@@ -4,6 +4,7 @@ package detail
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
@@ -17,12 +18,10 @@ func ScheduleText(body string, id int, rule *schedule.Rule, showAgent bool) stri
 	timing := "解除済み"
 	if rule != nil {
 		timing = rule.Frequency()
-		if rule.Paused {
-			timing += "  一時停止中"
-		}
 		if showAgent {
 			timing += "  担当: " + board.AgentLabel(rule.Agent)
 		}
+		timing += "\n" + rule.NextLabel(time.Now())
 	}
 	return fmt.Sprintf("定期実行 #%d  %s\n\n%s", id, timing, body)
 }

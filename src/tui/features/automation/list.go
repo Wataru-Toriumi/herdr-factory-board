@@ -1,6 +1,9 @@
 package automation
 
 import (
+	"reflect"
+	"time"
+
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/widgets"
 	"github.com/gdamore/tcell/v2"
@@ -19,6 +22,7 @@ type List struct {
 	*widgets.RowList[schedule.Rule]
 	actions ListActions
 	model   ViewModel
+	minute  time.Time
 }
 
 func NewList(actions ListActions) *List {
@@ -30,9 +34,21 @@ func (l *List) ByID(id int) (schedule.Rule, bool) {
 }
 
 func (l *List) Render(rules []schedule.Rule, dir string, active bool, err error) {
-	l.model = Build(rules, dir, active, err)
-	l.SetTitle(l.model.Title)
-	l.SetRows(l.model.Rules, func(a, b schedule.Rule) bool { return a.ID == b.ID }, RowLabels)
+	l.renderAt(Build(rules, dir, active, err), time.Now())
+}
+
+func (l *List) renderAt(model ViewModel, now time.Time) {
+	l.model = model
+	l.SetTitle(model.Title)
+	labels := func(r schedule.Rule) (string, string) { return RowLabels(r, now) }
+	// 保存内容が変わらなくても、時間帯の境界で次回表示が変わる。
+	minute := now.Truncate(time.Minute)
+	if !minute.Equal(l.minute) && reflect.DeepEqual(l.Rows(), model.Rules) {
+		l.ReplaceRows(model.Rules, l.GetCurrentItem(), labels)
+	} else {
+		l.SetRows(model.Rules, func(a, b schedule.Rule) bool { return a.ID == b.ID }, labels)
+	}
+	l.minute = minute
 }
 
 func (l *List) HandleKey(event *tcell.EventKey) bool {
