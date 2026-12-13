@@ -19,6 +19,8 @@ const (
 	ToggleSchedulePause
 	OpenChat
 	ApplyChat
+	EditTask
+	DuplicateTask
 )
 
 type Shortcut struct {
@@ -57,6 +59,9 @@ func cardShortcuts(c *board.Card) ShortcutList {
 		return nil
 	}
 	var shortcuts ShortcutList
+	if c.IsManual() {
+		shortcuts = append(shortcuts, Shortcut{'y', "複製", DuplicateTask})
+	}
 	if c.CanChat() {
 		shortcuts = append(shortcuts, Shortcut{'c', "会話", OpenChat})
 	}
@@ -71,8 +76,11 @@ func cardShortcuts(c *board.Card) ShortcutList {
 		shortcuts = append(shortcuts, Shortcut{'x', "キャンセル", CancelCard})
 	}
 	if c.CanConfigure() {
-		shortcuts = append(shortcuts, Shortcut{'g', "担当を変更", ChangeCardAgent})
-		shortcuts = append(shortcuts, Shortcut{'p', "作業先を変更", ChangeProject})
+		shortcuts = append(shortcuts,
+			Shortcut{'e', "本文編集", EditTask},
+			Shortcut{'g', "担当を変更", ChangeCardAgent},
+			Shortcut{'p', "作業先を変更", ChangeProject},
+		)
 	}
 	switch {
 	case c.CanStartDesign():

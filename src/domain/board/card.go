@@ -80,10 +80,10 @@ func (c Card) SourceScheduleID() int {
 }
 
 func (c Card) CanConfigure() bool {
-	return c.Status == Todo && c.manual()
+	return c.Status == Todo && c.IsManual()
 }
 
-func (c Card) manual() bool { return c.Source == "" && c.ScheduleID == 0 }
+func (c Card) IsManual() bool { return c.Source == "" && c.ScheduleID == 0 }
 
 func (c Card) CanReopen() bool {
 	return c.ReopenTarget() != ""
@@ -91,7 +91,7 @@ func (c Card) CanReopen() bool {
 
 // ReopenTarget はカードを戻せるステータスを返す。対象外の場合は空文字を返す。
 func (c Card) ReopenTarget() string {
-	if !c.manual() {
+	if !c.IsManual() {
 		return ""
 	}
 	switch {
