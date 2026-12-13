@@ -84,3 +84,29 @@ esac
 		t.Fatalf("移動先のペイン = %q, %v", got, err)
 	}
 }
+
+func TestAgentFocusCanRetryAfterTimeout(t *testing.T) {
+	t.Parallel()
+	s := store.Store{Dir: t.TempDir()}
+	bin := filepath.Join(s.Dir, "herdr")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec sleep 5\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	u := newBoardUI(s, bin)
+	u.agents.Render(agentlist.Build([]herdr.Pane{{ID: "p1", Agent: "codex"}}, nil, nil))
+	press := func(k tcell.Key) { u.key(tcell.NewEventKey(k, 0, 0)) }
+	press(tcell.KeyTab)
+	press(tcell.KeyEnter)
+	if got := u.notice.GetText(false); !strings.Contains(got, "タイムアウト") || !strings.Contains(got, "再試行") {
+		t.Fatalf("タイムアウトの案内 = %q", got)
+	}
+	u.herdr = "true"
+	press(tcell.KeyEnter)
+	if got := u.notice.GetText(false); got != "" {
+		t.Fatalf("再試行後の案内 = %q", got)
+	}
+	press(tcell.KeyBacktab)
+	if u.activePage() != "tasks" {
+		t.Fatal("フォーカス操作の後にタブを移動できませんでした")
+	}
+}

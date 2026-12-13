@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -53,6 +54,25 @@ func LaunchAttempt(s store.Store, herdrBin string, id, attempt int) error {
 	launchErr := herdr.OpenPlugin(herdrBin, "worker", cardIDEnv+"="+strconv.Itoa(id), attemptEnv+"="+strconv.Itoa(attempt))
 	if launchErr == nil {
 		return nil
+	}
+	// 応答がなくても要求は受理済みかもしれない。遅れて起動する同じ実行番号を有効に保つ。
+	if errors.Is(launchErr, context.DeadlineExceeded) {
+		b, err := s.Read()
+		if err != nil {
+			return errors.Join(launchErr, err)
+		}
+		c, err := b.FindCard(id)
+		if err != nil {
+			return errors.Join(launchErr, err)
+		}
+		switch {
+		case c.IsRunningAttempt(attempt):
+			return fmt.Errorf("#%d %w。作業は実行中です。再試行は不要です", id, launchErr)
+		case c.Attempt == attempt && c.Status == board.Starting:
+			return fmt.Errorf("#%d %w。未起動を確認後 recover %d → start %d", id, launchErr, id, id)
+		default:
+			return fmt.Errorf("#%d %w。最新の状態を result %d で確認してください", id, launchErr, id)
+		}
 	}
 	saveErr := s.EditCard(id, func(c *board.Card) error {
 		c.FailAttemptLaunch(attempt, launchErr.Error())
