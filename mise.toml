@@ -13,3 +13,7 @@ run = "golangci-lint run ./..."
 [tasks.build]
 description = "プラグインと対応OSの音声入力ヘルパーをビルドする"
 run = "sh scripts/build.sh"
+
+[tasks.bench]
+description = "ボードの読み書き、退避した履歴の取得、画面更新を計測する"
+run = "go test -run '^$' -bench . -benchmem -cpu=2 -p 1 -benchtime=200ms -count=6 ./src/infrastructure/store ./src/tui/app"

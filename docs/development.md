@@ -22,6 +22,32 @@ mise run build
 
 CI は PR の作成・更新時と `main` への push 時に、Linux と macOS でテストを、Linux で lint を実行します。[CI の設定](../.github/workflows/ci.yml)
 
+## ボードの性能を比較する
+
+`mise run bench > benchmarks.txt` で保存処理と TUI 更新を計測します。
+[コマンドの定義](../mise.toml) は `go test -run '^$' -bench . -benchmem -cpu=2 -p 1 -benchtime=200ms -count=6 ./src/infrastructure/store ./src/tui/app` です。
+パッケージを直列に実行し、各条件を GOMAXPROCS=2 で6回ずつ計測します。データ生成・初期表示・退避処理は計測に含めません。
+
+| 対象 | 比較する条件 |
+| --- | --- |
+| `ApplyRefresh` | 500件と10,000件。100件に1件が手動カード。変更なしと、最後の手動カードの依頼文だけを毎回変更する場合。ファイル読み込みと端末描画は除外 |
+| `ReadHistory` | 2つの予定に交互に割り当てた500件と35,040件。退避前と各予定の直近100件だけを残した退避後 |
+| `EditHistory` | 退避前のカード1件の依頼文を同じ長さの別の文に変更。ロック取得、読み込み、ファイル同期、置き換えを含む |
+| `ArchivedCardResult` / `ArchivedRuns` | 同じ履歴を退避した後、カード #3 の結果1件と予定 #1 の退避履歴全件をそれぞれ取得 |
+
+`short` の実行結果は「正常」です。各計測には500件のまま結果を1件16 KiBにした `long` もあり、件数と結果の長さの影響を別々に比較できます。
+
+[Benchmarks](../.github/workflows/benchmarks.yml) は `main` への push 時と手動実行時に Ubuntu で計測し、結果とコミット・Go バージョンを成果物として90日間保存します。比較する2回の実行 ID を選び、別々のディレクトリにダウンロードします。
+
+```sh
+gh run list --workflow benchmarks.yml
+gh run download "$BEFORE_RUN_ID" --name board-benchmarks --dir before
+gh run download "$AFTER_RUN_ID" --name board-benchmarks --dir after
+go run golang.org/x/perf/cmd/benchstat@latest before/benchmarks.txt after/benchmarks.txt
+```
+
+同じケースの処理時間（ns/op）、割り当て量（B/op）、割り当て回数（allocs/op）を比較します。CI では CPU やディスク負荷が異なるため、差が気になる場合は同じマシン・Go バージョン・計測コードで両方の変更を再計測してください。
+
 ## レイヤーと依存方向
 
 起動時には [main.go](../src/main.go) がワークスペースの保存先を開き、引数に応じて TUI、ワーカー、スケジューラーを起動します。モジュール内の直接 import は、次の表の同じ層または下位の層に限ります。パッケージごとの制約もあります。

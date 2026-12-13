@@ -1,0 +1,30 @@
+name: Benchmarks
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Measure board operations
+        shell: bash
+        run: |
+          git rev-parse HEAD > environment.txt
+          go version >> environment.txt
+          mise run bench | tee benchmarks.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: board-benchmarks
+          path: |
+            benchmarks.txt
+            environment.txt
+          if-no-files-found: error
+          retention-days: 90
