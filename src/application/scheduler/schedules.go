@@ -156,6 +156,9 @@ func RunNow(s store.Store, herdrBin string, seen schedule.Rule) (int, error) {
 		if b.HasScheduleWorker(r.ID) || b.HasPendingSchedule(r.ID) {
 			return fmt.Errorf("定期実行 #%d は起動待ち、起動中または実行中です", r.ID)
 		}
+		if err := worker.CheckScheduleStopped(s, r.ID); err != nil {
+			return err
+		}
 		source := fmt.Sprintf("定期 #%d 手動実行 %s", r.ID, time.Now().Format("2006-01-02 15:04"))
 		c := b.NewCard(r.Prompt, r.Dir, source)
 		c.ScheduleID, c.Agent = r.ID, r.Agent

@@ -84,7 +84,7 @@ func (b State) busyScheduleIDs() map[int]bool {
 }
 
 // RecordDueSchedules は前回分が残っている予定も時刻を進め、見送った回を繰り越さない。
-func (b *State) RecordDueSchedules(now time.Time) {
+func (b *State) RecordDueSchedules(now time.Time, stopping map[int]bool) {
 	busy := b.busyScheduleIDs()
 	for i := range b.Schedules {
 		r := &b.Schedules[i]
@@ -92,7 +92,7 @@ func (b *State) RecordDueSchedules(now time.Time) {
 			continue
 		}
 		source := r.RecordOccurrence(now)
-		if busy[r.ID] {
+		if busy[r.ID] || stopping[r.ID] {
 			continue
 		}
 		card := b.NewCard(r.Prompt, r.Dir, source)

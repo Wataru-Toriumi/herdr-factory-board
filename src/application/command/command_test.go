@@ -72,7 +72,7 @@ func TestDefaultAgentForCommandsAndLegacySchedule(t *testing.T) {
 		b.Schedules[1].Agent != board.Claude || b.Schedules[2].Agent != board.Claude {
 		t.Fatalf("新規登録後の担当: %+v", b)
 	}
-	b.RecordDueSchedules(time.Now().AddDate(0, 0, 1))
+	b.RecordDueSchedules(time.Now().AddDate(0, 0, 1), nil)
 	for _, c := range b.Cards[2:] {
 		if c.ScheduleID == b.Schedules[0].ID && board.AgentLabel(c.Agent) == "Codex" {
 			return

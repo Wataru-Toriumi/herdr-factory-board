@@ -74,7 +74,18 @@ func runDue(s store.Store, herdrBin string, clock func() time.Time) error {
 	// 読み込み後に予定が変更されることがあるため、ロックを取得してから再確認する。
 	if b.HasDueSchedule(now) {
 		err = s.Edit(func(current *board.State) error {
-			current.RecordDueSchedules(now)
+			stopping := make(map[int]bool)
+			for _, r := range current.Schedules {
+				if !r.Due(now) {
+					continue
+				}
+				locked, err := worker.ScheduleLocked(s, r.ID)
+				if err != nil {
+					return err
+				}
+				stopping[r.ID] = locked
+			}
+			current.RecordDueSchedules(now, stopping)
 			b = *current
 			return nil
 		})
@@ -114,6 +125,13 @@ func startPending(s store.Store, herdrBin string, id int, clock func() time.Time
 			return nil
 		}
 		if c.Source == "" || b.HasScheduleWorker(scheduleID) || !b.Schedules[i].Window.Allows(clock()) {
+			return skip
+		}
+		locked, err := worker.ScheduleLocked(s, scheduleID)
+		if err != nil {
+			return err
+		}
+		if locked {
 			return skip
 		}
 		attempt = c.QueueAttempt()
