@@ -42,3 +42,34 @@ func TestFinishAttemptIgnoresObsoleteResult(t *testing.T) {
 		})
 	}
 }
+
+func TestAttemptTiming(t *testing.T) {
+	c := Card{Status: Todo}
+	for _, status := range []string{Done, Failed, Canceled} {
+		attempt := c.QueueAttempt()
+		if !c.StartedAt.IsZero() || !c.FinishedAt.IsZero() {
+			t.Fatal("前回の日時が残っています")
+		}
+		if !c.MarkAttemptRunning(attempt, "pane") || c.StartedAt.IsZero() {
+			t.Fatal("開始日時がありません")
+		}
+		if status == Canceled {
+			c.Cancel()
+		} else {
+			c.FinishAttempt(attempt, DesignPhase, status, "結果")
+		}
+		if c.FinishedAt.Before(c.StartedAt) {
+			t.Fatalf("終了日時が不正です: %+v", c)
+		}
+		end := c.FinishedAt
+		c.Cancel()
+		if !c.FinishedAt.Equal(end) {
+			t.Fatal("終了日時が書き換わりました")
+		}
+	}
+	attempt := c.QueueAttempt()
+	c.FailAttemptLaunch(attempt, "起動失敗")
+	if !c.StartedAt.IsZero() || !c.FinishedAt.IsZero() {
+		t.Fatal("起動失敗に日時が残っています")
+	}
+}

@@ -47,6 +47,12 @@ func (v *View) Refresh(b board.State) {
 			return
 		}
 	}
+	// 経過時間だけの更新では、会話画面がカードの変更を検出して末尾へスクロールしないようにする。
+	if v.card != nil && v.card.Status == board.Running && !v.card.StartedAt.IsZero() {
+		v.body = CardText(*v.card)
+		v.Render()
+		return
+	}
 	// カードが同じでも、元の予定が別ペインで変更・解除されることがある。
 	if v.scheduleID != 0 {
 		v.Render()
