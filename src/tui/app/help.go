@@ -10,6 +10,9 @@ import (
 func (u *boardUI) help() {
 	var text strings.Builder
 	fmt.Fprintln(&text, "タスクを選んで v で詳細を表示。Enter で開始・担当ペインへ移動・結果表示。")
+	fmt.Fprintln(&text, "タスク一覧で / を押すと、作業内容やカード番号で検索できます。")
+	fmt.Fprintln(&text, "手動タスクの詳細では e で未着手の本文を編集、y でカードを複製します。")
+	fmt.Fprintln(&text, "失敗したカードの詳細で r を押すと、同じ担当・作業先で再試行します。")
 	fmt.Fprintln(&text, "タスク一覧の w で全プロジェクトの設計承認待ち・実装レビュー待ちを確認します。Esc で元の一覧に戻ります。")
 	fmt.Fprintln(&text, "カードの詳細で x を押すと、そのタスクをキャンセルします。定期実行の次回以降の予定は継続します。")
 	fmt.Fprintln(&text, "手動タスクの詳細で c を押すと担当に相談できます。Ctrl+S で送信。設計・実装のレビューでは f で会話を作業に反映します。")
@@ -24,7 +27,8 @@ func (u *boardUI) help() {
 	fmt.Fprintln(&text, "scheduler / remove 定期番号")
 	fmt.Fprintln(&text, "自動化タブは h で予定と実行履歴を切り替えます。履歴は Enter で担当ペイン・結果を開き、v で詳細を確認できます。")
 	fmt.Fprintln(&text, "予定では n で毎日、i で間隔指定の登録フォームを開きます。t で時刻・間隔の変更、Enter で詳細、x で解除。")
-	fmt.Fprintln(&text, "定期実行の詳細では e で設定を編集。実行内容は Enter で改行、Ctrl+S で保存します。変更は次に作成されるカードから反映されます。")
+	fmt.Fprintln(&text, "予定の詳細で r を押し、「今すぐ実行」を選ぶと、一時停止中や時間帯外でも1回実行できます。")
+	fmt.Fprintln(&text, "予定の詳細で e を押すと設定を編集できます。実行内容は Enter で改行、Ctrl+S で保存します。変更は次に作成されるカードから反映されます。")
 	fmt.Fprintln(&text, "予定の詳細で s を押すと、その予定を一時停止・再開します。休止中の回はスキップします。")
 	fmt.Fprintln(&text, "\nワークスペース")
 	for _, w := range u.spaces {
