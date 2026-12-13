@@ -5,7 +5,13 @@ import "github.com/gdamore/tcell/v2"
 func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 	key := event.Key()
 	switch u.activePage() {
+	case "task-search":
+		return u.search.HandleKey(event)
 	case "tasks":
+		if key == tcell.KeyRune && event.Rune() == '/' {
+			u.openTaskSearch()
+			return nil
+		}
 		if key == tcell.KeyRune && event.Rune() == 'w' {
 			u.openPendingReviews()
 			return nil
