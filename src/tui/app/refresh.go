@@ -93,6 +93,9 @@ func (u *boardUI) applyRefresh(b boardSnapshot, session sessionSnapshot) bool {
 		sessionChanged = true
 	}
 	draw := u.renderBoard(b, sessionChanged)
+	if u.activePage() == "reviews" && u.reviews.SyncIfDue(time.Now()) {
+		draw = true
+	}
 	if u.voice != nil {
 		u.updateVoiceInput()
 		draw = true

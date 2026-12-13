@@ -8,12 +8,12 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-const Help = "レビュー一覧では f でリポジトリを絞り込み、r で一覧を更新します。d で差分を開き、Enter でブラウザに PR を表示します。\n" +
+const Help = "レビュー一覧では f でリポジトリを絞り込み、r で一覧を更新します。s で自動同期の間隔を切り替えます。d で差分を開き、Enter でブラウザに PR を表示します。\n" +
 	"差分で行を選び、c でコメントを入力し、Ctrl+S で GitHub に投稿します。\n" +
 	"差分で t を押すとスレッド一覧が開きます。一覧では f で未解決のみと全件を切り替え、r で返信します。\n" +
 	"差分では a で PR の承認、r で変更依頼を選びます。Ctrl+S で内容を確認し、Enter で GitHub に送信します。"
 
-const ListHint = "↑↓ 選択  f リポジトリ  d 差分  Enter GitHubで開く  r 更新  Tab 切替  q 閉じる"
+const ListHint = "↑↓ 選択  f リポジトリ  d 差分  Enter GitHubで開く  r 更新  s 自動同期  Tab 切替  q 閉じる"
 
 type requestList struct {
 	*widgets.RowList[github.PullRequest]
@@ -57,6 +57,8 @@ func (u *Tab) listKey(event *tcell.EventKey) (*tcell.EventKey, bool) {
 		}
 	case event.Key() == tcell.KeyRune && event.Rune() == 'r':
 		u.requestReview("")
+	case event.Key() == tcell.KeyRune && event.Rune() == 's':
+		u.cycleSyncInterval()
 	default:
 		return event, false
 	}
