@@ -1,4 +1,4 @@
-package worker
+package agent
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 )
 
-func runClaude(ctx context.Context, req agentRequest, lock *os.File) (string, string) {
+func runClaude(ctx context.Context, req Request, lock *os.File) (string, string) {
 	args := []string{"-p", "--output-format", "stream-json", "--verbose"}
-	if req.readOnly {
+	if req.ReadOnly {
 		args = append(args, "--tools", "Read,Glob,Grep", "--disallowedTools", "mcp__*")
 	}
 	cmd := agentCommand(ctx, req, lock, "claude", args...)

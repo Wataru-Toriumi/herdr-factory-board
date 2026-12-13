@@ -1,4 +1,5 @@
-package worker
+// Package agent は Codex と Claude Code の実行と結果の取得を担当する。
+package agent
 
 import (
 	"context"
@@ -12,18 +13,25 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
 )
 
-func runAgent(ctx context.Context, req agentRequest, lock *os.File, resultPath string) (string, string) {
-	switch req.agent {
+type Request struct {
+	Agent, Dir, Prompt string
+	ReadOnly           bool
+	EmptyResultError   string
+}
+
+// Run は待機用シェルにロックを引き継ぎ、終了状態と最後の回答を返す。
+func Run(ctx context.Context, req Request, lock *os.File, stateDir string) (string, string) {
+	switch req.Agent {
 	case "", board.Codex:
-		return runCodex(ctx, req, lock, resultPath)
+		return runCodex(ctx, req, lock, stateDir)
 	case board.Claude:
 		return runClaude(ctx, req, lock)
 	default:
-		return board.Failed, fmt.Sprintf("未対応の担当エージェントです: %s", req.agent)
+		return board.Failed, fmt.Sprintf("未対応の担当エージェントです: %s", req.Agent)
 	}
 }
 
-func agentCommand(ctx context.Context, req agentRequest, lock *os.File, bin string, args ...string) *exec.Cmd {
+func agentCommand(ctx context.Context, req Request, lock *os.File, bin string, args ...string) *exec.Cmd {
 	// 待機するシェルにも同じロックを保持させ、ワーカーが強制終了しても
 	// エージェントの終了までは復旧を許可しない。CLI やその子にはロックを渡さない。
 	path, lookupErr := exec.LookPath(bin)
@@ -41,13 +49,13 @@ func agentCommand(ctx context.Context, req agentRequest, lock *os.File, bin stri
 		}
 		return err
 	}
-	cmd.Dir = req.dir
-	cmd.Stdin = strings.NewReader(req.prompt)
+	cmd.Dir = req.Dir
+	cmd.Stdin = strings.NewReader(req.Prompt)
 	cmd.Stderr = os.Stderr
 	return cmd
 }
 
-func (req agentRequest) outcome(ctx context.Context, result string, runErr error) (string, string) {
+func (req Request) outcome(ctx context.Context, result string, runErr error) (string, string) {
 	result = strings.TrimSpace(result)
 	if ctx.Err() != nil || interrupted(runErr) {
 		return board.Canceled, result
@@ -56,8 +64,8 @@ func (req agentRequest) outcome(ctx context.Context, result string, runErr error
 		return board.Failed, strings.TrimSpace(result + "\n" + runErr.Error())
 	}
 	if result == "" {
-		if req.emptyResultError != "" {
-			return board.Failed, req.emptyResultError
+		if req.EmptyResultError != "" {
+			return board.Failed, req.EmptyResultError
 		}
 		return board.Done, "終了コード 0（最終メッセージなし）"
 	}

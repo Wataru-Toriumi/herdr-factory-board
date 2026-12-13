@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/board"
+	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/agent"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/herdr"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/store"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/infrastructure/worktree"
@@ -45,8 +45,6 @@ func Run(s store.Store) error {
 		return err
 	}
 	fmt.Printf("#%d  %s\n作業先: %s\n\n", id, task.Prompt, task.ExecutionDir())
-	resultPath := filepath.Join(s.Dir, fmt.Sprintf(".result-%d-%d", id, attempt))
-	defer os.Remove(resultPath)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go watchCardCancellation(ctx, cancel, s, task)
@@ -54,7 +52,7 @@ func Run(s store.Store) error {
 	if err := worktree.Verify(task); err != nil {
 		status, result = board.Failed, err.Error()
 	} else {
-		status, result = runAgent(ctx, taskRequest(task), lock, resultPath)
+		status, result = agent.Run(ctx, taskRequest(task), lock, s.Dir)
 	}
 	return s.EditCard(id, func(c *board.Card) error {
 		c.FinishAttempt(task.Attempt, task.Phase, status, result)
