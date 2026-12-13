@@ -53,6 +53,8 @@ func (u *boardUI) runDetailAction(action detail.Action) {
 		u.withDetailSchedule(func(r schedule.Rule) {
 			u.finishDetailAction(scheduler.SetPaused(u.store, r.ID, !r.Paused))
 		})
+	case detail.RunNow:
+		u.withDetailSchedule(u.confirmRunNow)
 	case detail.EditScheduleSettings:
 		u.withDetailSchedule(func(r schedule.Rule) { u.openScheduleForm(r, r.TimingKind()) })
 	}

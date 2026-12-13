@@ -7,7 +7,31 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/application/scheduler"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/domain/schedule"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/automation"
+	"github.com/rivo/tview"
 )
+
+func (u *boardUI) confirmRunNow(r schedule.Rule) {
+	dialog := tview.NewModal().
+		SetText(fmt.Sprintf("定期実行 #%d を今すぐ1回実行しますか？\n一時停止中・時間帯外でも実行します。次回予定と休止状態は維持します。", r.ID)).
+		AddButtons([]string{"取消", "今すぐ実行"})
+	dialog.SetDoneFunc(func(index int, _ string) {
+		u.pages.RemovePage("run-now")
+		u.app.SetFocus(u.detail)
+		if index != 1 {
+			u.finishDetailAction(nil)
+			return
+		}
+		id, err := scheduler.RunNow(u.store, u.herdr, r)
+		u.finishDetailAction(err)
+		if err == nil {
+			u.notice.SetText(fmt.Sprintf("手動実行 #%d を起動しました。実行履歴で確認できます", id))
+		}
+	})
+	u.notice.SetText("")
+	u.hint.SetText("←→ 選択  Enter 確定  Esc 取消")
+	u.pages.AddPage("run-now", dialog, true, true)
+	u.app.SetFocus(dialog)
+}
 
 func (u *boardUI) newScheduleList() *automation.List {
 	return automation.NewList(automation.ListActions{

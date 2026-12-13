@@ -25,7 +25,7 @@ func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 		if key, handled := u.reviews.Capture(event); handled {
 			return key
 		}
-	case "default-agent":
+	case "default-agent", "run-now":
 		return event
 	case "directory":
 		if key == tcell.KeyEscape {

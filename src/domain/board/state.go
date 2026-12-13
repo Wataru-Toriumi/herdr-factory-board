@@ -58,6 +58,16 @@ func (b State) HasScheduleWorker(id int) bool {
 	return false
 }
 
+func (b State) HasPendingSchedule(id int) bool {
+	for i := range b.Cards {
+		c := &b.Cards[i]
+		if c.Status == Todo && c.SourceScheduleID() == id {
+			return true
+		}
+	}
+	return false
+}
+
 // RecordDueSchedules は前回分が残っている予定も時刻を進め、見送った回を繰り越さない。
 func (b *State) RecordDueSchedules(now time.Time) {
 	busy := make(map[int]bool)

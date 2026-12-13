@@ -14,6 +14,7 @@ const (
 	StartImplementation
 	ReopenCard
 	ChangeScheduleAgent
+	RunNow
 	EditTiming
 	EditScheduleSettings
 	ToggleSchedulePause
@@ -34,6 +35,7 @@ func Shortcuts(card *board.Card, includeSchedule bool) ShortcutList {
 	if includeSchedule {
 		if card == nil {
 			shortcuts = append(shortcuts,
+				Shortcut{'r', "今すぐ実行", RunNow},
 				Shortcut{'e', "予定を編集", EditScheduleSettings},
 				Shortcut{'s', "一時停止・再開", ToggleSchedulePause},
 				Shortcut{'g', "担当を変更", ChangeScheduleAgent},
