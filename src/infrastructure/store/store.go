@@ -139,16 +139,8 @@ func (s Store) backupLegacyBoard(data []byte) error {
 	case err != nil:
 		return err
 	default:
-		// バックアップ確定後に中断した場合、同じ原本なら再開できる。
-		if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
-			return errors.New("既存のバックアップの種類または権限を確認してください")
-		}
-		saved, err := os.ReadFile(path)
-		if err != nil {
+		if err := checkLegacyBackup(path, info, data); err != nil {
 			return err
-		}
-		if !bytes.Equal(saved, data) {
-			return errors.New("既存のバックアップと内容が異なります。別の場所へ保管してください")
 		}
 	}
 	dir, err := os.Open(s.Dir)
@@ -157,6 +149,21 @@ func (s Store) backupLegacyBoard(data []byte) error {
 	}
 	defer dir.Close()
 	return dir.Sync()
+}
+
+// バックアップ確定後に中断した場合、同じ原本なら再開できる。
+func checkLegacyBackup(path string, info os.FileInfo, original []byte) error {
+	if !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+		return errors.New("既存のバックアップの種類または権限を確認してください")
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(saved, original) {
+		return errors.New("既存のバックアップと内容が異なります。別の場所へ保管してください")
+	}
+	return nil
 }
 
 func (s Store) writeBoardFile(write func(*os.File) error, publish func(string) error) error {
