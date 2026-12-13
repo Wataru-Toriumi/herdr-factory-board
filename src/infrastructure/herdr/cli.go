@@ -130,10 +130,14 @@ func ListPanesContext(ctx context.Context, bin string) ([]Pane, error) {
 	return response.Result.Panes, nil
 }
 
+func focusTimeoutMessage(target string) string {
+	return target + "のフォーカスがタイムアウト。状態を確認して再試行してください"
+}
+
 func FocusPane(bin, pane string) error {
-	return runPaneCommand(bin, "ペインのフォーカスがタイムアウト。状態を確認して再試行してください", "plugin", "pane", "focus", pane)
+	return runPaneCommand(bin, focusTimeoutMessage("ペイン"), "plugin", "pane", "focus", pane)
 }
 
 func FocusAgent(bin, pane string) error {
-	return runPaneCommand(bin, "エージェントのフォーカスがタイムアウト。状態を確認して再試行してください", "agent", "focus", pane)
+	return runPaneCommand(bin, focusTimeoutMessage("エージェント"), "agent", "focus", pane)
 }
