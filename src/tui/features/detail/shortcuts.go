@@ -12,6 +12,7 @@ const (
 	ApproveResult
 	EditFeedback
 	StartImplementation
+	RetryCard
 	ReopenCard
 	ChangeScheduleAgent
 	EditTiming
@@ -71,6 +72,9 @@ func cardShortcuts(c *board.Card) ShortcutList {
 			label = "会話で実装を修正"
 		}
 		shortcuts = append(shortcuts, Shortcut{'f', label, ApplyChat})
+	}
+	if c.Status == board.Failed {
+		shortcuts = append(shortcuts, Shortcut{'r', "再試行", RetryCard})
 	}
 	if c.CanCancel() {
 		shortcuts = append(shortcuts, Shortcut{'x', "キャンセル", CancelCard})

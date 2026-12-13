@@ -46,6 +46,8 @@ func (u *boardUI) runDetailAction(action detail.Action) {
 		u.editFeedback()
 	case detail.StartImplementation:
 		u.launchDetailPhase(board.ImplementationPhase, "")
+	case detail.RetryCard:
+		u.finishDetailAction(worker.Retry(u.store, u.herdr, *u.detail.Card()))
 	case detail.ReopenCard:
 		u.reopenDetail()
 	case detail.ChangeScheduleAgent:
