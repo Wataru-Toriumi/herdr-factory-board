@@ -58,32 +58,38 @@ func (v *threadsView) Load(threads []github.ReviewThread, selectedID int64) {
 	}
 	selected := 0
 	for i, thread := range v.threads {
-		c := thread.Root
-		if c.ID == 0 && len(thread.Replies) > 0 {
-			c = thread.Replies[0]
-		}
-		location := c.Path
-		switch {
-		case c.Line > 0:
-			location += fmt.Sprintf(":%d", c.Line)
-		case c.OriginalLine > 0:
-			location += fmt.Sprintf(":%d（以前の差分）", c.OriginalLine)
-		}
-		state := "状態不明"
-		if thread.Resolved != nil {
-			state = "未解決"
-			if *thread.Resolved {
-				state = "解決済み"
-			}
-		}
-		title := fmt.Sprintf("%s  %s  @%s  %s", state, location, c.User.Login, strings.Join(strings.Fields(c.Body), " "))
-		v.List.AddItem(tview.Escape(title), "", 0, nil)
+		v.List.AddItem(tview.Escape(threadTitle(thread)), "", 0, nil)
 		if thread.ID == selectedID {
 			selected = i
 		}
 	}
 	v.List.SetCurrentItem(selected)
 	v.show(selected)
+}
+
+func threadTitle(thread github.ReviewThread) string {
+	c := thread.Root
+	if c.ID == 0 && len(thread.Replies) > 0 {
+		c = thread.Replies[0]
+	}
+	location := c.Path
+	switch {
+	case c.Line > 0:
+		location += fmt.Sprintf(":%d", c.Line)
+	case c.OriginalLine > 0:
+		location += fmt.Sprintf(":%d（以前の差分）", c.OriginalLine)
+	}
+
+	var state string
+	switch {
+	case thread.Resolved == nil:
+		state = "状態不明"
+	case *thread.Resolved:
+		state = "解決済み"
+	default:
+		state = "未解決"
+	}
+	return fmt.Sprintf("%s  %s  @%s  %s", state, location, c.User.Login, strings.Join(strings.Fields(c.Body), " "))
 }
 
 func (v *threadsView) SelectedID() int64 {
