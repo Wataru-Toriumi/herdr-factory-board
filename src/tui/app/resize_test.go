@@ -74,24 +74,13 @@ func TestBoardResizeRoundTrip(t *testing.T) {
 	}
 	checkScreen := func(page string, labels ...string) {
 		t.Helper()
-		width, height := screen.Size()
-		var text strings.Builder
-		for y := 0; y < height; y++ {
-			text.WriteByte('\n')
-			for x := 0; x < width; {
-				r, combining, _, cells := screen.GetContent(x, y)
-				text.WriteRune(r)
-				text.WriteString(string(combining))
-				// 全角文字の後半セルには描画前の罫線などが残る。
-				x += max(1, cells)
-			}
-		}
+		text := simulationText(screen)
 		if u.activePage() != page {
-			t.Fatalf("画面 = %s, 期待値 = %s: %s", u.activePage(), page, text.String())
+			t.Fatalf("画面 = %s, 期待値 = %s: %s", u.activePage(), page, text)
 		}
 		for _, label := range labels {
-			if !strings.Contains(text.String(), label) {
-				t.Fatalf("%q がありません: %s", label, text.String())
+			if !strings.Contains(text, label) {
+				t.Fatalf("%q がありません: %s", label, text)
 			}
 		}
 	}
@@ -152,4 +141,20 @@ func TestBoardResizeRoundTrip(t *testing.T) {
 	press(tcell.KeyEscape)
 	checkSelection(taskboard.Done, 1)
 	checkScreen("tasks", "完了", "検索改善", "v 詳細")
+}
+
+func simulationText(screen tcell.SimulationScreen) string {
+	width, height := screen.Size()
+	var text strings.Builder
+	for y := 0; y < height; y++ {
+		text.WriteByte('\n')
+		for x := 0; x < width; {
+			r, combining, _, cells := screen.GetContent(x, y)
+			text.WriteRune(r)
+			text.WriteString(string(combining))
+			// 全角文字の後半セルには描画前の罫線などが残る。
+			x += max(1, cells)
+		}
+	}
+	return text.String()
 }
