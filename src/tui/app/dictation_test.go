@@ -64,7 +64,7 @@ func TestDictationForms(t *testing.T) {
 				t.Helper()
 				until := time.Now().Add(3 * time.Second)
 				for !done() {
-					u.updateVoiceInput()
+					u.applyRefresh(boardSnapshot{readAt: time.Now()}, sessionSnapshot{})
 					if time.Now().After(until) {
 						t.Fatal("音声入力の応答がありません")
 					}
