@@ -36,15 +36,31 @@ func (s *workspaceSidebar) update(ctx context.Context, bin string, b boardSnapsh
 }
 
 func workspaceSummary(cards []board.Card) string {
-	var running, designReview, resultReview int
-	for _, c := range cards {
+	var running, designReview, resultReview, failed int
+	// カードは作成順。定期実行では予定ごとの最新カードだけで失敗を判定する。
+	latest := make(map[int]string)
+	for i := range cards {
+		c := &cards[i]
+		id := c.SourceScheduleID()
+		if id > 0 {
+			latest[id] = c.Status
+		}
 		switch c.Status {
 		case board.Starting, board.Running:
 			running++
+		case board.Failed:
+			if id == 0 {
+				failed++
+			}
 		case board.AwaitingDesignReview:
 			designReview++
 		case board.AwaitingResultReview:
 			resultReview++
+		}
+	}
+	for _, status := range latest {
+		if status == board.Failed {
+			failed++
 		}
 	}
 	var parts []string
@@ -56,5 +72,6 @@ func workspaceSummary(cards []board.Card) string {
 	add("設計承認待ち", designReview)
 	add("実装レビュー待ち", resultReview)
 	add("進行中", running)
+	add("失敗", failed)
 	return strings.Join(parts, " · ")
 }

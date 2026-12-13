@@ -44,9 +44,37 @@ func TestWorkspaceSidebarReportsChangesAndRenewsWhileOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	const prefix = "<workspace><report-metadata><ws-test><--source><factory-board><--seq>"
-	const value = "<--token><factory_board=設計承認待ち1件 · 実装レビュー待ち1件 · 進行中2件><--ttl-ms><60000>\n"
+	const value = "<--token><factory_board=設計承認待ち1件 · 実装レビュー待ち1件 · 進行中2件 · 失敗1件><--ttl-ms><60000>\n"
 	want := prefix + "<100000000>" + value + prefix + "<130000000>" + value + prefix + "<134000000><--clear-token><factory_board>\n"
 	if string(got) != want {
 		t.Fatalf("Spaces への送信内容:\n%s\n期待値:\n%s", got, want)
 	}
+}
+
+func TestWorkspaceSummaryFailures(t *testing.T) {
+	cards := []board.Card{
+		{Status: board.Failed},
+		{Status: board.Canceled},
+		{Status: board.Failed, Source: "定期 #7 2026-01-01"},
+		{Status: board.Failed, ScheduleID: 7},
+		{Status: board.Failed, ScheduleID: 8},
+		{Status: board.Done, ScheduleID: 8},
+		{Status: board.Failed, ScheduleID: 9},
+		{Status: board.Canceled, ScheduleID: 9},
+	}
+	check := func(want string) {
+		t.Helper()
+		if got := workspaceSummary(cards); got != want {
+			t.Fatalf("表示 = %q, 期待値 = %q", got, want)
+		}
+	}
+	check("失敗2件")
+	cards[0].Status = board.Starting
+	check("進行中1件 · 失敗1件")
+	cards[0].Status = board.Canceled
+	check("失敗1件")
+	cards = append(cards, board.Card{Status: board.Todo, ScheduleID: 7})
+	check("")
+	cards[len(cards)-1].Status = board.Done
+	check("")
 }
