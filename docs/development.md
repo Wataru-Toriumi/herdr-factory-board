@@ -79,16 +79,27 @@ CI は PR の作成・更新時と `main` への push 時に、Linux と macOS �
      -f tag_name=v0.1.0 -f target_commitish=main --jq .body
    ```
 
-3. ローカルの `main` を更新し、対象のコミットに `vX.Y.Z` 形式のタグを付けて push します。
+3. ローカルの `main` を更新し、公開予定のタグと `herdr-plugin.toml` を照合します。例の `v0.3.0` は実際に公開するバージョンに置き換えてください。この手順ではタグや Release は作成しません。
 
    ```sh
    git switch main
    git pull --ff-only
-   git tag -a v0.1.0 -m 'v0.1.0'
-   git push origin refs/tags/v0.1.0
+   tag=v0.3.0
+   go run ./scripts/check-release "$tag"
    ```
 
-タグの push 後、CI の全検査に通ると GitHub Release が公開されます。リリースノートには前回のリリース以降にマージした PR が載ります。[リリースの設定](../.github/workflows/release.yml)
+4. 一致を確認したら、同じシェルで対象のコミットにタグを付けて push します。
+
+   ```sh
+   git tag -a "$tag" -m "$tag"
+   git push origin "refs/tags/$tag"
+   ```
+
+一致・不一致・値の欠落などのテストは `go test ./scripts/check-release` で実行できます。
+
+タグを push すると、ワークフローはそのコミットの `herdr-plugin.toml` を読み、タグ `vX.Y.Z` と `version = "X.Y.Z"` を照合します。値が異なる場合や読み取れない場合は、公開を中止します。Release ワークフローの `version` ジョブでタグ名と診断を確認してください。
+
+照合後にビルド、テスト、lint がすべて成功すると GitHub Release が公開されます。リリースノートには前回のリリース以降にマージした PR が載ります。[リリースの設定](../.github/workflows/release.yml)
 
 ## ボードの保存形式を更新する
 
