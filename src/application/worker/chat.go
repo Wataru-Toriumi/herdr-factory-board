@@ -47,7 +47,7 @@ func SendChat(s store.Store, seen board.Card, question string) error {
 	exe, err := os.Executable()
 	if err == nil {
 		cmd := exec.Command(exe, "chat-reply", strconv.Itoa(seen.ID), strconv.Itoa(turn))
-		cmd.Dir = seen.Dir
+		cmd.Dir = seen.ExecutionDir()
 		cmd.ExtraFiles = []*os.File{lock}
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		if err = cmd.Start(); err == nil {

@@ -43,7 +43,7 @@ func Run(s store.Store) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("#%d  %s\n作業先: %s\n\n", id, task.Prompt, task.Dir)
+	fmt.Printf("#%d  %s\n作業先: %s\n\n", id, task.Prompt, task.ExecutionDir())
 	resultPath := filepath.Join(s.Dir, fmt.Sprintf(".result-%d-%d", id, attempt))
 	defer os.Remove(resultPath)
 	ctx, cancel := context.WithCancel(ctx)

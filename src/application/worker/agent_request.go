@@ -24,7 +24,7 @@ func chatRequest(c board.Card, dir string) agentRequest {
 }
 
 func taskRequest(c board.Card) agentRequest {
-	req := agentRequest{agent: c.Agent, dir: c.Dir, prompt: c.Prompt}
+	req := agentRequest{agent: c.Agent, dir: c.ExecutionDir(), prompt: c.Prompt}
 	switch c.Phase {
 	case board.DesignPhase:
 		req.readOnly = true
