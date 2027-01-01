@@ -20,7 +20,7 @@ func TestCompactBoardFollowsLaneSelection(t *testing.T) {
 	check := func(lane int) {
 		t.Helper()
 		if u.tasks.GetItemCount() != 1 || u.tasks.GetItem(0) != u.tasks.List(lane) || u.app.GetFocus() != u.tasks.List(lane) {
-			t.Fatalf("表示列とフォーカスが %s に揃っていません", u.tasks.List(lane).GetTitle())
+			t.Fatalf("表示列とフォーカスが列 %d に揃っていません", lane)
 		}
 	}
 	u.key(tcell.NewEventKey(tcell.KeyLeft, 0, 0))
@@ -132,7 +132,7 @@ func TestTabNavigationRestoresPageHintAndFocus(t *testing.T) {
 		{tcell.KeyTab, "agents", "エージェント", "Enter ペインへ", u.agents},
 		{tcell.KeyTab, "reviews", "レビュー", "Enter GitHubで開く", u.reviews},
 		{tcell.KeyTab, "automation", "自動化", "i 間隔", u.schedules},
-		{tcell.KeyTab, "tasks", "タスク", "v 詳細", u.tasks.List(taskboard.Design)},
+		{tcell.KeyTab, "tasks", "タスク", "V 表示切替", u.tasks.List(taskboard.Design)},
 		{tcell.KeyBacktab, "automation", "自動化", "i 間隔", u.schedules},
 	} {
 		u.key(tcell.NewEventKey(tc.key, 0, 0))

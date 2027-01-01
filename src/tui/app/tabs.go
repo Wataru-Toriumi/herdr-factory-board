@@ -7,7 +7,6 @@ import (
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/agentlist"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/automation"
 	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/review"
-	"github.com/Wataru-Toriumi/herdr-factory-board/src/tui/features/taskboard"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 )
@@ -27,8 +26,7 @@ type tabView struct {
 
 func (u *boardUI) registerTabs() {
 	u.tabs = []tabView{
-		taskTab: {page: "tasks", label: "タスク", body: u.tasks, handleKey: u.tasks.HandleKey,
-			hint: taskboard.ListHint},
+		taskTab: {page: "tasks", label: "タスク", body: u.tasks, handleKey: u.tasks.HandleKey},
 		agentTab: {page: "agents", label: "エージェント", body: u.agents, handleKey: u.agents.HandleKey,
 			hint: agentlist.ListHint},
 		reviewTab: {page: "reviews", label: "レビュー", body: u.reviews,
@@ -59,6 +57,10 @@ func (u *boardUI) switchView() {
 	u.renderCurrentCards()
 	u.app.SetFocus(tab.body)
 	hint := tab.hint + "  Ctrl+G 既定の担当"
+	if u.tab == taskTab {
+		_, _, width, _ := u.hint.GetRect()
+		hint = u.tasks.Hint(width)
+	}
 	if u.tab == reviewTab {
 		u.reviews.Activate(hint)
 	} else {
