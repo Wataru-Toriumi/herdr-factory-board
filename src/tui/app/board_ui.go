@@ -70,6 +70,11 @@ func newBoardUI(s store.Store, herdr string) *boardUI {
 	}
 	u.schedules = u.newScheduleList()
 	u.tasks = taskboard.NewView(taskboard.Manual, u.executeCard, u.focusBoardLane("tasks"))
+	if list, err := s.TaskListView(); err != nil {
+		u.notice.SetText("タスクの表示設定を読み込めません: " + err.Error())
+	} else {
+		u.tasks.SetListView(list)
+	}
 	u.pendingReviews = taskboard.NewPendingReviews()
 	u.reviews = review.NewTab(u.app, u.context, u.hint, u.notice)
 	u.history = taskboard.NewView(taskboard.RunHistory, u.executeCard, u.focusBoardLane("history"))
@@ -87,6 +92,10 @@ func newBoardUI(s store.Store, herdr string) *boardUI {
 		width, _ := screen.Size()
 		u.tasks.Resize(width)
 		u.history.Resize(width)
+		if u.activePage() == "tasks" {
+			u.hint.SetText(u.tasks.Hint(width))
+			u.showWorkDir()
+		}
 		return false
 	})
 	u.switchView()
@@ -161,9 +170,15 @@ func (u *boardUI) showWorkDir() {
 	}
 	if u.tab == agentTab {
 		u.context.SetText("セッション内のエージェント")
-	} else if u.workDir == "" {
-		u.context.SetText("プロジェクト: すべて   p で選択")
-	} else {
-		u.context.SetText("プロジェクト: " + u.workDir)
+		return
 	}
+	dir := u.workDir
+	if dir == "" {
+		dir = "すべて   p で選択"
+	}
+	label := "プロジェクト: " + dir
+	if u.activePage() == "tasks" {
+		label = u.tasks.LayoutLabel() + "   " + label
+	}
+	u.context.SetText(label)
 }

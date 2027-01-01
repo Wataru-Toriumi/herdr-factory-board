@@ -13,6 +13,13 @@ func (u *boardUI) key(event *tcell.EventKey) *tcell.EventKey {
 	case "worktrees", "worktree-confirm":
 		return event
 	case "tasks":
+		if key == tcell.KeyRune && event.Rune() == 'V' {
+			u.tasks.SetListView(!u.tasks.ListView())
+			if err := u.store.SaveTaskListView(u.tasks.ListView()); err != nil {
+				u.notice.SetText("タスクの表示設定を保存できません: " + err.Error())
+			}
+			return nil
+		}
 		if key == tcell.KeyRune && event.Rune() == 'W' {
 			u.notice.SetText("")
 			u.openWorktrees()

@@ -171,7 +171,7 @@ func (u *boardUI) renderBoard(snapshot boardSnapshot, sessionChanged bool) bool 
 		u.detail.Refresh(b)
 		return true
 	}
-	return sessionChanged
+	return sessionChanged || (u.activePage() == "tasks" && u.tasks.ShowingElapsed())
 }
 
 // 非表示のボードは次に表示するときに、最新のカードから一度だけ組み立てる。

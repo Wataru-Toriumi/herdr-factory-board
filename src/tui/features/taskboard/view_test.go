@@ -1,6 +1,7 @@
 package taskboard
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -57,23 +58,16 @@ func TestFailedAndCanceledCardsShareLane(t *testing.T) {
 }
 
 func TestTaskLaneTitlesAndSelectionColors(t *testing.T) {
+	screen := testScreen(t, 160, 12)
 	view := NewView(Manual, nil, func(tview.Primitive) {})
+	view.SetRect(0, 0, 160, 12)
 	view.Render(nil, nil, "")
-	for _, want := range []struct {
-		title string
-		color tcell.Color
-	}{
-		{" 未着手 0 ", tcell.ColorLightSkyBlue},
-		{" 設計中 0 ", tcell.ColorPlum},
-		{" 設計完了 0 ", tcell.ColorLavender},
-		{" 進行中 0 ", tcell.ColorGold},
-		{" レビュー中 0 ", tcell.ColorLightCyan},
-		{" 完了 0 ", tcell.ColorLightGreen},
-		{" 失敗・中止 0 ", tcell.ColorLightCoral},
-	} {
-		list := view.List(view.Lane())
-		if list.GetTitle() != want.title || list.GetBorderColor() != want.color {
-			t.Fatalf("選択中の列 = %q (%v), 期待値 = %q (%v)", list.GetTitle(), list.GetBorderColor(), want.title, want.color)
+	for i, name := range []string{"未着手", "設計中", "設計完了", "進行中", "レビュー中", "完了", "失敗・中止"} {
+		view.Draw(screen)
+		x := 160 * i / LaneCount
+		ch, _, style, _ := screen.GetContent(x, 0)
+		if ch != '›' || style != accent.Bold(true) || !strings.Contains(screenText(screen, 0, 1), "› "+name) {
+			t.Fatalf("選択中の列 %s: %s", name, screenText(screen, 0, 1))
 		}
 		view.HandleKey(tcell.NewEventKey(tcell.KeyRight, 0, 0))
 	}
@@ -131,5 +125,50 @@ func TestRunHistoryColumnsAndActions(t *testing.T) {
 	manual := Manual.Build(cards, nil, "", Done, 0)
 	if rows := manual.Rows[Done]; len(rows) != 1 || rows[0].Card.ID != 2 || len(manual.Rows[FailedOrCanceled]) != 0 {
 		t.Fatal("手動ボードに実行履歴が混在しています")
+	}
+}
+
+func TestListScrollAndActions(t *testing.T) {
+	var action string
+	var id int
+	v := NewView(Manual, func(name string, c board.Card) { action, id = name, c.ID }, func(tview.Primitive) {})
+	cards := make([]board.Card, 30)
+	for i := range cards {
+		cards[i] = board.Card{ID: i + 1, Status: board.Todo, Prompt: strings.Repeat("あ", 100)}
+	}
+	v.Render(cards, nil, "")
+	v.SetListView(true)
+	s := testScreen(t, 80, 14)
+	v.Resize(80)
+	v.SetRect(0, 0, 80, 14)
+	v.List(Todo).Focus(nil)
+	v.Draw(s)
+	press := func(key tcell.Key) { v.HandleKey(tcell.NewEventKey(key, 0, 0)) }
+	for _, tc := range []struct {
+		key  tcell.Key
+		want int
+	}{
+		{tcell.KeyEnd, 30}, {tcell.KeyDown, 30}, {tcell.KeyPgUp, 18}, {tcell.KeyHome, 1}, {tcell.KeyPgDn, 13},
+	} {
+		press(tc.key)
+		v.Draw(s)
+		text := screenText(s, 0, 14)
+		if !strings.Contains(text, fmt.Sprintf("▌#%d ", tc.want)) || strings.Count(text, "▌") != 1 || strings.Count(text, "│") != 14 {
+			t.Fatal(text)
+		}
+	}
+	press(tcell.KeyEnter)
+	if action != "start" || id != 13 {
+		t.Fatalf("直接実行 %s #%d", action, id)
+	}
+	cards[12].Status = board.Running
+	v.Render(cards, nil, "")
+	press(tcell.KeyEnter)
+	if action != "open" || id != 13 {
+		t.Fatalf("ペイン移動 %s #%d", action, id)
+	}
+	v.HandleKey(tcell.NewEventKey(tcell.KeyRune, 'v', 0))
+	if action != "result" || id != 13 {
+		t.Fatalf("詳細 %s #%d", action, id)
 	}
 }

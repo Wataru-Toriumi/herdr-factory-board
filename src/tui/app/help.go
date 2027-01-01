@@ -10,6 +10,7 @@ import (
 func (u *boardUI) help() {
 	var text strings.Builder
 	fmt.Fprintln(&text, "タスクを選んで v で詳細を表示。Enter で開始・担当ペインへ移動・結果表示。")
+	fmt.Fprintln(&text, "タスク一覧で V（Shift+V）を押すとボードとリストを切り替えます。リストでは上下で選択、左右で工程を移動します。")
 	fmt.Fprintln(&text, "タスク一覧で / を押すと、作業内容やカード番号で検索できます。")
 	fmt.Fprintln(&text, "タスク一覧の w で全プロジェクトの設計承認待ち・実装レビュー待ちを確認します。Esc で元の一覧に戻ります。")
 	fmt.Fprintln(&text, "手動タスクの詳細では e で未着手の本文を編集、y でカードを複製します。")

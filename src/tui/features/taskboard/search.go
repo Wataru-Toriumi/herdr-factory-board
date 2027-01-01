@@ -47,7 +47,7 @@ func (s *Search) Render(cards []board.Card, projects []string, dir string) {
 	}
 	s.Results.SetRows(rows, func(a, b Row) bool { return a.Card.ID == b.Card.ID }, func(row Row) (string, string) {
 		title, subtitle := row.Labels()
-		return title, subtitle + "  " + taskLanes[LaneFor(row.Card)].name
+		return title, subtitle + "  " + taskLanes[LaneFor(row.Card)]
 	})
 	title := fmt.Sprintf(" 検索結果 %d件 ", len(rows))
 	if len(rows) == 0 {
